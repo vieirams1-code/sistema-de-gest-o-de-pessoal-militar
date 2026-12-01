@@ -14,7 +14,8 @@ import { Calendar, Plus, Download, FileSpreadsheet } from 'lucide-react';
 import { format } from 'date-fns';
 import { enriquecerFeriasComContextoMilitarCarregado, feriasDeMilitarInativo } from '@/services/feriasMilitarContextService';
 import { fetchScopedPeriodosAquisitivosBundle } from '@/services/getScopedPeriodosAquisitivosBundleClient';
-import { montarPlanoAnualFerias, listarLotacoesDisponiveis, exportarPlanoExcel, exportarPlanoPDF } from '@/services/planoAnualFeriasDocumentoService';
+import { montarPlanoAnualFerias, listarLotacoesDisponiveis, exportarPlanoExcel } from '@/services/planoAnualFeriasDocumentoService';
+import { exportarPlanoPDF } from '@/services/planoAnualFeriasPdfService';
 
 const meses = [
   { nome: 'Janeiro', valor: 'Janeiro', numero: 1 },

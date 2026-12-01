@@ -64,8 +64,9 @@ describe('emissão do Plano Anual de Férias', () => {
     const plano = montarPlanoAnualFerias({ ano: 2026, ferias, militares, periodosAquisitivos: periodos });
     const primeira = plano.meses[0].linhas[0];
     const segunda = plano.meses[6].linhas[0];
-    expect(primeira.fracionamento).toContain('1ª de 2 etapas');
-    expect(segunda.fracionamento).toContain('2ª de 2 etapas');
+    // A coluna Fracionamento referencia apenas as outras frações do período.
+    expect(primeira.fracionamento).toBe('JULHO');
+    expect(segunda.fracionamento).toBe('JANEIRO');
     expect(primeira.periodoAquisitivo).toBe('31/07/2024 a 30/07/2025');
     expect(primeira.periodoConcessivo).toBe('31/07/2025 a 30/07/2027');
     expect(primeira.livro).toBe('');
