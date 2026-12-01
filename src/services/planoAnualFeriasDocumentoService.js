@@ -101,6 +101,24 @@ export function listarLotacoesDisponiveis({ ferias = [], militares = [], ano }) 
   return [...conjunto].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+/** Militares disponíveis para assinar o documento, com a matrícula vigente. */
+export function listarSignatariosPlano({ militares = [], matriculasMilitar = [] }) {
+  const indiceMatriculas = montarIndiceMatriculas(matriculasMilitar);
+  return militares
+    .map((militar) => {
+      const enriquecido = enriquecerMilitarComMatriculas(militar, indiceMatriculas);
+      return {
+        id: String(militar.id),
+        nome: texto(enriquecido.nome_completo),
+        posto: texto(enriquecido.posto_graduacao),
+        quadro: texto(enriquecido.quadro),
+        matricula: texto(enriquecido.matricula_atual),
+      };
+    })
+    .filter((signatario) => signatario.nome)
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
 /**
  * Relatório de leitura: usa exclusivamente registros já devolvidos pelo gateway
  * com escopo de acesso. Nunca modifica férias ou períodos aquisitivos.

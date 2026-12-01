@@ -1,7 +1,12 @@
 import { COLUNAS, valoresLinha, nomeArquivo } from '@/services/planoAnualFeriasDocumentoService';
 
-// Proporções originais das colunas do modelo padrão (paisagem A4).
-const LARGURAS_COLUNAS = [9, 24, 39, 23, 17, 36, 36, 23, 33, 32];
+// O PDF não imprime a coluna "Saída e Retorno em Livro" (permanece apenas no Excel).
+const INDICE_COLUNA_LIVRO = 8;
+const COLUNAS_PDF = COLUNAS.filter((_, indice) => indice !== INDICE_COLUNA_LIVRO);
+const valoresLinhaPdf = (item) => valoresLinha(item).filter((_, indice) => indice !== INDICE_COLUNA_LIVRO);
+
+// Proporções originais das colunas do modelo padrão (paisagem A4), sem a coluna do livro.
+const LARGURAS_COLUNAS = [9, 24, 39, 23, 17, 36, 36, 23, 32];
 
 const CABECALHO = [
   { src: '/cabecalhos/bombeiro-militar.jpg', alinhamento: 'esquerda' },
@@ -9,6 +14,22 @@ const CABECALHO = [
 ];
 
 const AZUL = [23, 55, 100];
+
+const MESES_ASSINATURA = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+
+function formatarDataAssinatura(valor) {
+  const data = String(valor || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return '';
+  const [ano, mes, dia] = data.slice(0, 10).split('-');
+  return dia + ' de ' + MESES_ASSINATURA[Number(mes) - 1] + ' de ' + ano;
+}
+
+function textoLinhaSignatario(assinatura = {}) {
+  return [assinatura.nome, assinatura.posto, assinatura.quadro].filter(Boolean).join(' - ');
+}
 
 function carregarImagem(src) {
   return new Promise((resolve) => {
@@ -50,7 +71,7 @@ function textoLotacoesCurto(plano) {
   return lista.length + ' UNIDADES';
 }
 
-export async function exportarPlanoPDF(plano) {
+export async function exportarPlanoPDF(plano, assinatura = {}) {
   const { jsPDF } = await import('jspdf');
   const imagens = await Promise.all(CABECALHO.map((item) => carregarImagem(item.src)));
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -121,7 +142,7 @@ export async function exportarPlanoPDF(plano) {
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(6.2);
     let x = margem;
-    COLUNAS.forEach((coluna, i) => {
+    COLUNAS_PDF.forEach((coluna, i) => {
       pdf.text(pdf.splitTextToSize(coluna, larguras[i] - 2), x + 1, y + 3.2);
       x += larguras[i];
     });
@@ -208,17 +229,17 @@ export async function exportarPlanoPDF(plano) {
       linhaVazia();
     } else {
       mes.linhas.forEach((item, index) => {
-        if (!linha(valoresLinha(item), index % 2 === 0)) {
+        if (!linha(valoresLinhaPdf(item), index % 2 === 0)) {
           novaPagina();
           faixaMes(mes);
-          linha(valoresLinha(item), index % 2 === 0);
+          linha(valoresLinhaPdf(item), index % 2 === 0);
         }
       });
     }
     y += 4;
   });
 
-  if (y > altura - 46) novaPagina();
+  if (y > altura - 56) novaPagina();
   pdf.setFont('helvetica', 'bold');
   pdf.setFontSize(9);
   pdf.setTextColor(...AZUL);
@@ -231,11 +252,15 @@ export async function exportarPlanoPDF(plano) {
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(32, 45, 60);
-  pdf.text('__________________________, ______ de ______________________ de ________.', margem, y);
+  pdf.text('__________________________, ' + (formatarDataAssinatura(assinatura.data) || '______ de ______________________ de ________') + '.', margem, y);
   y += 10;
   pdf.text('____________________________________________', margem, y);
   y += 5;
-  pdf.text('Autoridade responsável - conferir e assinar', margem, y);
+  pdf.setFont('helvetica', 'bold');
+  pdf.text(textoLinhaSignatario(assinatura), margem, y);
+  y += 4.5;
+  pdf.setFont('helvetica', 'normal');
+  pdf.text('Matrícula: ' + (assinatura.matricula || ''), margem, y);
   rodape();
   pdf.save(nomeArquivo(plano, 'pdf'));
 }

@@ -14,8 +14,9 @@ import { Calendar, Plus, Download, FileSpreadsheet } from 'lucide-react';
 import { format } from 'date-fns';
 import { enriquecerFeriasComContextoMilitarCarregado, feriasDeMilitarInativo } from '@/services/feriasMilitarContextService';
 import { fetchScopedPeriodosAquisitivosBundle } from '@/services/getScopedPeriodosAquisitivosBundleClient';
-import { montarPlanoAnualFerias, listarLotacoesDisponiveis, exportarPlanoExcel } from '@/services/planoAnualFeriasDocumentoService';
+import { montarPlanoAnualFerias, listarLotacoesDisponiveis, exportarPlanoExcel, listarSignatariosPlano } from '@/services/planoAnualFeriasDocumentoService';
 import { exportarPlanoPDF } from '@/services/planoAnualFeriasPdfService';
+import AssinaturaPlanoFeriasModal from '@/components/ferias/AssinaturaPlanoFeriasModal';
 
 const meses = [
   { nome: 'Janeiro', valor: 'Janeiro', numero: 1 },
@@ -43,6 +44,7 @@ export default function PlanoAnualFerias() {
   } = useFiltroUnidadesFerias(userEmail);
   const [exportando, setExportando] = useState(false);
   const [erroExportacao, setErroExportacao] = useState('');
+  const [assinaturaAberta, setAssinaturaAberta] = useState(false);
 
   const { data: planos = [], isLoading: loadingPlanos } = useQuery({
     queryKey: ['planos-ferias', anoSelecionado],
@@ -93,18 +95,33 @@ export default function PlanoAnualFerias() {
   const exportacaoBloqueada = loadingFerias || erroCarregamento
     || Number(bundle?.partialFailures || 0) > 0 || planoDocumento.totalRegistros === 0 || exportando;
 
-  const exportar = async (formato) => {
+  const signatarios = useMemo(() => listarSignatariosPlano({
+    militares: bundle?.militares || [],
+    matriculasMilitar: bundle?.matriculasMilitar || [],
+  }), [bundle]);
+
+  // O PDF só é emitido depois que o usuário define data e militar assinante.
+  const exportar = async (formato, assinatura = null) => {
     if (exportacaoBloqueada) return;
+    if (formato === 'pdf' && !assinatura) {
+      setAssinaturaAberta(true);
+      return;
+    }
     setExportando(true);
     setErroExportacao('');
     try {
-      if (formato === 'pdf') await exportarPlanoPDF(planoDocumento);
+      if (formato === 'pdf') await exportarPlanoPDF(planoDocumento, assinatura);
       else await exportarPlanoExcel(planoDocumento);
     } catch (erro) {
       setErroExportacao(erro?.message || 'Não foi possível exportar o documento.');
     } finally {
       setExportando(false);
     }
+  };
+
+  const confirmarAssinatura = (assinatura) => {
+    setAssinaturaAberta(false);
+    exportar('pdf', assinatura);
   };
 
   // Agrupar férias por mês
@@ -340,6 +357,13 @@ export default function PlanoAnualFerias() {
           ))}
         </div>
       </div>
+
+      <AssinaturaPlanoFeriasModal
+        open={assinaturaAberta}
+        onOpenChange={setAssinaturaAberta}
+        signatarios={signatarios}
+        onConfirm={confirmarAssinatura}
+      />
     </div>
   );
 }
