@@ -5,6 +5,9 @@ import { base44 } from '@/api/base44Client';
 import { createPageUrl } from '@/utils';
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import FiltroUnidadesFerias from '@/components/ferias/FiltroUnidadesFerias';
+import useFiltroUnidadesFerias from '@/hooks/useFiltroUnidadesFerias';
+import { useCurrentUser } from '@/components/auth/useCurrentUser';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Calendar, Plus, Download, FileSpreadsheet } from 'lucide-react';
@@ -32,7 +35,11 @@ export default function PlanoAnualFerias() {
   const navigate = useNavigate();
   const anoAtual = new Date().getFullYear();
   const [anoSelecionado, setAnoSelecionado] = useState(anoAtual + 1);
-  const [lotacaoSelecionada, setLotacaoSelecionada] = useState('TODAS');
+  const { userEmail } = useCurrentUser();
+  const {
+    unidades, selecionarUnidades, temPadraoSalvo, padraoAlterado,
+    salvarPadrao, salvando, carregando: carregandoUnidades,
+  } = useFiltroUnidadesFerias(userEmail);
   const [exportando, setExportando] = useState(false);
   const [erroExportacao, setErroExportacao] = useState('');
 
@@ -65,14 +72,21 @@ export default function PlanoAnualFerias() {
     [bundle, anoSelecionado, feriasVisiveis],
   );
 
+  // Filtro de unidades: a mesma seleção alimenta a tela e o documento.
+  const feriasDoFiltro = useMemo(() => (
+    unidades.length === 0
+      ? ferias
+      : ferias.filter((f) => unidades.includes(String(f.militar_lotacao || '')))
+  ), [ferias, unidades]);
+
   const planoDocumento = useMemo(() => montarPlanoAnualFerias({
     ano: anoSelecionado,
     ferias: feriasVisiveis,
     militares: bundle?.militares || [],
     matriculasMilitar: bundle?.matriculasMilitar || [],
     periodosAquisitivos: bundle?.periodosAquisitivos || [],
-    lotacao: lotacaoSelecionada,
-  }), [bundle, anoSelecionado, lotacaoSelecionada, feriasVisiveis]);
+    lotacoes: unidades,
+  }), [bundle, anoSelecionado, unidades, feriasVisiveis]);
 
   // Uma exportação incompleta pode produzir um documento oficial incorreto.
   const exportacaoBloqueada = loadingFerias || erroCarregamento
@@ -94,7 +108,7 @@ export default function PlanoAnualFerias() {
 
   // Agrupar férias por mês
   const feriasPorMes = meses.map(mes => {
-    const feriasDoMes = ferias.filter(f => {
+    const feriasDoMes = feriasDoFiltro.filter(f => {
       if (!f.data_inicio) return false;
       const dataInicio = new Date(f.data_inicio + 'T00:00:00');
       return dataInicio.getMonth() + 1 === mes.numero;
@@ -118,10 +132,10 @@ export default function PlanoAnualFerias() {
     return format(new Date(dateString + 'T00:00:00'), "dd/MM");
   };
 
-  const totalFerias = ferias.length;
-  const totalPrevistas = ferias.filter(f => f.status === 'Prevista' || f.status === 'Autorizada').length;
-  const totalEmCurso = ferias.filter(f => f.status === 'Em Curso').length;
-  const totalGozadas = ferias.filter(f => f.status === 'Gozada').length;
+  const totalFerias = feriasDoFiltro.length;
+  const totalPrevistas = feriasDoFiltro.filter(f => f.status === 'Prevista' || f.status === 'Autorizada').length;
+  const totalEmCurso = feriasDoFiltro.filter(f => f.status === 'Em Curso').length;
+  const totalGozadas = feriasDoFiltro.filter(f => f.status === 'Gozada').length;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
@@ -133,7 +147,7 @@ export default function PlanoAnualFerias() {
             <p className="text-slate-500">Visualização e controle do plano de férias por mês</p>
           </div>
           <div className="flex gap-3 flex-wrap">
-            <Select value={anoSelecionado.toString()} onValueChange={(v) => { setAnoSelecionado(parseInt(v, 10)); setLotacaoSelecionada('TODAS'); }}>
+            <Select value={anoSelecionado.toString()} onValueChange={(v) => setAnoSelecionado(parseInt(v, 10))}>
               <SelectTrigger className="w-32 bg-white">
                 <SelectValue />
               </SelectTrigger>
@@ -143,17 +157,17 @@ export default function PlanoAnualFerias() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={lotacaoSelecionada} onValueChange={setLotacaoSelecionada}>
-              <SelectTrigger className="w-64 bg-white" aria-label="Lotação do documento">
-                <SelectValue placeholder="Lotação do documento" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="TODAS">Todas as lotações autorizadas</SelectItem>
-                {lotacoesDisponiveis.map((lotacao) => (
-                  <SelectItem key={lotacao} value={lotacao}>{lotacao}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <FiltroUnidadesFerias
+              className="w-64"
+              opcoes={lotacoesDisponiveis}
+              unidades={unidades}
+              onChange={selecionarUnidades}
+              onSalvarPadrao={salvarPadrao}
+              salvando={salvando}
+              padraoAlterado={padraoAlterado}
+              temPadraoSalvo={temPadraoSalvo}
+              carregando={carregandoUnidades}
+            />
             <Button
               variant="outline"
               disabled={exportacaoBloqueada}

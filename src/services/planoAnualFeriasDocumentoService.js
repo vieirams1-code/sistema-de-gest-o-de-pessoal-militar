@@ -97,9 +97,27 @@ export function listarLotacoesDisponiveis({ ferias = [], militares = [], ano }) 
  * Relatório de leitura: usa exclusivamente registros já devolvidos pelo gateway
  * com escopo de acesso. Nunca modifica férias ou períodos aquisitivos.
  */
+function normalizarLotacoes(lotacoes, lotacaoLegada) {
+  const lista = Array.isArray(lotacoes) ? lotacoes : [];
+  const normalizadas = [...new Set(lista.map((valor) => texto(valor)).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  if (normalizadas.length) return normalizadas;
+
+  const legada = texto(lotacaoLegada);
+  if (!legada || legada === 'TODAS') return [];
+  return [legada];
+}
+
+function rotuloLotacao(lotacoes) {
+  if (lotacoes.length === 0) return 'TODAS';
+  if (lotacoes.length === 1) return lotacoes[0];
+  return `${lotacoes.length} unidades`;
+}
+
 export function montarPlanoAnualFerias({
-  ano, ferias = [], militares = [], matriculasMilitar = [], periodosAquisitivos = [], lotacao = 'TODAS',
+  ano, ferias = [], militares = [], matriculasMilitar = [], periodosAquisitivos = [], lotacao = 'TODAS', lotacoes = [],
 }) {
+  const lotacoesSelecionadas = normalizarLotacoes(lotacoes, lotacao);
   const indiceMatriculas = montarIndiceMatriculas(matriculasMilitar);
   const militaresNormalizados = militares.map((m) => enriquecerMilitarComMatriculas(m, indiceMatriculas));
   const militaresPorId = new Map(militaresNormalizados.map((m) => [String(m.id), m]));
@@ -121,7 +139,8 @@ export function montarPlanoAnualFerias({
 
   const registros = todasRegulares
     .filter((feria) => Number(feria.data_inicio.slice(0, 4)) === Number(ano))
-    .filter((feria) => lotacao === 'TODAS' || lotacaoDoMilitar(militaresPorId.get(String(feria.militar_id))) === lotacao)
+    .filter((feria) => lotacoesSelecionadas.length === 0
+      || lotacoesSelecionadas.includes(lotacaoDoMilitar(militaresPorId.get(String(feria.militar_id)))))
     .map((feria) => {
       const militar = militaresPorId.get(String(feria.militar_id)) || {};
       const periodo = periodosPorId.get(String(feria.periodo_aquisitivo_id)) || {};
@@ -161,7 +180,7 @@ export function montarPlanoAnualFerias({
 
   return {
     ano: Number(ano),
-    lotacao,
+    lotacao: rotuloLotacao(lotacoesSelecionadas),
     meses,
     totalRegistros: registros.length,
     totalMilitares: new Set(registros.map((r) => r.militar_id)).size,

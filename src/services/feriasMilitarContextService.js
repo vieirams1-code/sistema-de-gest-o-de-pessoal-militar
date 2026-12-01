@@ -72,6 +72,14 @@ export function aplicarContextoMilitarNaFerias(ferias = {}, militar = null, { co
     militar_mesclado: mesclado,
     militar_status_cadastro: militar?.status_cadastro || null,
     militar_quadro: pickFirstText(militar?.quadro, ferias?.militar_quadro),
+    // Mesma derivação usada pelo Plano Anual de Férias, para que filtro de
+    // unidade e documento sempre concordem.
+    militar_lotacao: pickFirstText(
+      militar?.estrutura_nome,
+      militar?.subgrupamento_nome,
+      militar?.grupamento_nome,
+      militar?.lotacao,
+    ) || 'Lotação não informada',
   };
 }
 

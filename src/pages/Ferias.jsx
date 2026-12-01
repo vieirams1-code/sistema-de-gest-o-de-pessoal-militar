@@ -80,6 +80,8 @@ import { isFeriasTagVinculoAtivo } from '@/utils/funcoesTags/feriasTags';
 import { funcoesTagsKeys } from '@/utils/funcoesTags/queryKeys';
 import { resolveTagVisual } from '@/utils/tags/tagPresenter';
 import MultiSelectFiltro from '@/components/militar/MultiSelectFiltro';
+import FiltroUnidadesFerias from '@/components/ferias/FiltroUnidadesFerias';
+import useFiltroUnidadesFerias from '@/hooks/useFiltroUnidadesFerias';
 import { calcularSaldoOperacionalPeriodoComTodosAjustes } from '@/services/saldoFeriasOperacionalService';
 
 const statusColors = {
@@ -462,6 +464,15 @@ export default function Ferias() {
   const [anoAquisitivoFilter, setAnoAquisitivoFilter] = useState([]);
   const [statusGozoFilter, setStatusGozoFilter] = useState([]);
   const [tagsFilter, setTagsFilter] = useState([]);
+  const {
+    unidades: unidadesFilter,
+    selecionarUnidades,
+    temPadraoSalvo: temPadraoUnidades,
+    padraoAlterado: padraoUnidadesAlterado,
+    salvarPadrao: salvarPadraoUnidades,
+    salvando: salvandoPadraoUnidades,
+    carregando: carregandoUnidades,
+  } = useFiltroUnidadesFerias(userEmail);
   const [periodFilterType, setPeriodFilterType] = useState('none');
   const [periodStart, setPeriodStart] = useState('');
   const [periodEnd, setPeriodEnd] = useState('');
@@ -720,6 +731,10 @@ export default function Ferias() {
   }, [tagsAtivasCatalogo]);
   const anoAquisitivoOptions = useMemo(() => [...new Set(ferias.map((f) => deriveAnoAquisitivo(f)))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((value) => ({ value, label: value === 'nao-classificado' ? 'Não classificado' : value })), [ferias]);
   const statusGozoOptions = [{ value: 'nao-iniciado', label: 'Não iniciado' }, { value: 'parcial', label: 'Parcial' }, { value: 'em-gozo', label: 'Em gozo' }, { value: 'finalizado', label: 'Finalizado' }, { value: 'nao-classificado', label: 'Não classificado' }];
+  const unidadesDisponiveis = useMemo(() => (
+    [...new Set(feriasVisiveis.map((f) => String(f.militar_lotacao || '').trim()).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  ), [feriasVisiveis]);
   const situacaoPeriodoOptions = [{ value: 'em-aberto', label: 'Em aberto' }, { value: 'em-gozo', label: 'Em gozo' }, { value: 'finalizado', label: 'Finalizado' }, { value: 'problemas', label: 'Problemas' }, { value: 'nao-classificado', label: 'Não classificado' }];
 
   const periodosAquisitivosByKey = useMemo(() => {
@@ -748,14 +763,15 @@ export default function Ferias() {
       const matchesAno = anoAquisitivoFilter.length === 0 || anoAquisitivoFilter.includes(ano);
       const matchesGozo = statusGozoFilter.length === 0 || statusGozoFilter.includes(gozo);
       const matchesTags = tagsFilter.length === 0 || tagsFilter.some((tagId) => tagIdsDaFerias.includes(String(tagId)));
-      if (!hasPeriodFilter || !hasValidPeriod) return matchesSearch && matchesStatus && matchesSituacao && matchesAno && matchesGozo && matchesTags;
+      const matchesUnidade = unidadesFilter.length === 0 || unidadesFilter.includes(String(f.militar_lotacao || ''));
+      if (!hasPeriodFilter || !hasValidPeriod) return matchesSearch && matchesStatus && matchesSituacao && matchesAno && matchesGozo && matchesTags && matchesUnidade;
       const { inicio, fim } = getFeriasIntervalo(f);
       if (!inicio || !fim || Number.isNaN(inicio.getTime()) || Number.isNaN(fim.getTime())) return false;
       const filtroInicio = parseISO(`${periodStart}T00:00:00`);
       const filtroFim = parseISO(`${periodEnd}T00:00:00`);
-      return matchesSearch && matchesStatus && matchesSituacao && matchesAno && matchesGozo && matchesTags && inicio <= filtroFim && fim >= filtroInicio;
+      return matchesSearch && matchesStatus && matchesSituacao && matchesAno && matchesGozo && matchesTags && matchesUnidade && inicio <= filtroFim && fim >= filtroInicio;
     }).sort((a, b) => (getDataInicioFerias(a)?.getTime() || Infinity) - (getDataInicioFerias(b)?.getTime() || Infinity));
-  }, [feriasVisiveis, searchTerm, statusFilter, periodStart, periodEnd, registrosLivro, feriasTagsAtivasMap, situacaoPeriodoFilter, anoAquisitivoFilter, statusGozoFilter, tagsFilter]);
+  }, [feriasVisiveis, searchTerm, statusFilter, periodStart, periodEnd, registrosLivro, feriasTagsAtivasMap, situacaoPeriodoFilter, anoAquisitivoFilter, statusGozoFilter, tagsFilter, unidadesFilter]);
 
   const selectedFerias = useMemo(() => filteredFerias.filter((item) => selectedFeriasIds.includes(String(item.id))), [filteredFerias, selectedFeriasIds]);
 
@@ -1377,6 +1393,17 @@ export default function Ferias() {
             </Button>
           </div>
           <div className="mt-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <FiltroUnidadesFerias
+              opcoes={unidadesDisponiveis}
+              unidades={unidadesFilter}
+              onChange={selecionarUnidades}
+              onSalvarPadrao={salvarPadraoUnidades}
+              salvando={salvandoPadraoUnidades}
+              padraoAlterado={padraoUnidadesAlterado}
+              temPadraoSalvo={temPadraoUnidades}
+              carregando={carregandoUnidades}
+              triggerClassName="h-10 w-full border-slate-200"
+            />
             <MultiSelectFiltro
               label="Situação do período"
               options={situacaoPeriodoOptions}
