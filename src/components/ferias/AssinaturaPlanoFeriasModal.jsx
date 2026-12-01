@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Check } from 'lucide-react';
+import { abreviarPostoGraduacao } from '@/components/folha-alteracoes/postoGraduacao.js';
 
 function hojeISO() {
   const agora = new Date();
@@ -16,6 +17,7 @@ function normalizar(valor) {
 }
 
 export default function AssinaturaPlanoFeriasModal({ open, onOpenChange, signatarios = [], onConfirm }) {
+  const [cidade, setCidade] = useState('');
   const [data, setData] = useState(hojeISO());
   const [busca, setBusca] = useState('');
   const [militarId, setMilitarId] = useState('');
@@ -34,8 +36,9 @@ export default function AssinaturaPlanoFeriasModal({ open, onOpenChange, signata
   }, [signatarios, busca]);
 
   const confirmar = () => {
-    if (!data || !selecionado) return;
+    if (!data || !selecionado || !cidade.trim()) return;
     onConfirm({
+      cidade: cidade.trim(),
       data,
       nome: selecionado.nome,
       posto: selecionado.posto,
@@ -55,6 +58,16 @@ export default function AssinaturaPlanoFeriasModal({ open, onOpenChange, signata
         </DialogHeader>
 
         <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="cidade-assinatura">Cidade</Label>
+            <Input
+              id="cidade-assinatura"
+              placeholder="Ex.: Campo Grande/MS"
+              value={cidade}
+              onChange={(event) => setCidade(event.target.value)}
+            />
+          </div>
+
           <div className="space-y-1.5">
             <Label htmlFor="data-assinatura">Data da assinatura</Label>
             <Input
@@ -102,16 +115,17 @@ export default function AssinaturaPlanoFeriasModal({ open, onOpenChange, signata
           {selecionado && (
             <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
               <p className="font-medium">
-                {[selecionado.nome, selecionado.posto, selecionado.quadro].filter(Boolean).join(' - ')}
+                {[selecionado.nome, abreviarPostoGraduacao(selecionado.posto), selecionado.quadro].filter(Boolean).join(' - ')}
               </p>
               <p className="text-xs text-slate-500">Matrícula: {selecionado.matricula || '—'}</p>
+              <p className="mt-1 text-xs text-slate-500">{cidade.trim() || 'Cidade'}, {data.split('-').reverse().join('/')}</p>
             </div>
           )}
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button className="bg-[#1e3a5f] hover:bg-[#2d4a6f]" disabled={!data || !selecionado} onClick={confirmar}>
+          <Button className="bg-[#1e3a5f] hover:bg-[#2d4a6f]" disabled={!data || !selecionado || !cidade.trim()} onClick={confirmar}>
             Gerar PDF
           </Button>
         </DialogFooter>

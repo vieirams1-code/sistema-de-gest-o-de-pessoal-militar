@@ -1,4 +1,5 @@
 import { COLUNAS, valoresLinha, nomeArquivo } from '@/services/planoAnualFeriasDocumentoService';
+import { abreviarPostoGraduacao } from '@/components/folha-alteracoes/postoGraduacao.js';
 
 // O PDF não imprime a coluna "Saída e Retorno em Livro" (permanece apenas no Excel).
 const INDICE_COLUNA_LIVRO = 8;
@@ -28,7 +29,14 @@ function formatarDataAssinatura(valor) {
 }
 
 function textoLinhaSignatario(assinatura = {}) {
-  return [assinatura.nome, assinatura.posto, assinatura.quadro].filter(Boolean).join(' - ');
+  const postoAbreviado = abreviarPostoGraduacao(assinatura.posto);
+  return [assinatura.nome, postoAbreviado, assinatura.quadro].filter(Boolean).join(' - ');
+}
+
+function textoLocalEData(assinatura = {}) {
+  const local = String(assinatura.cidade || '').trim() || '__________________________';
+  const data = formatarDataAssinatura(assinatura.data) || '______ de ______________________ de ________';
+  return local + ', ' + data + '.';
 }
 
 function carregarImagem(src) {
@@ -252,7 +260,7 @@ export async function exportarPlanoPDF(plano, assinatura = {}) {
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(32, 45, 60);
-  pdf.text('__________________________, ' + (formatarDataAssinatura(assinatura.data) || '______ de ______________________ de ________') + '.', margem, y);
+  pdf.text(textoLocalEData(assinatura), margem, y);
   y += 10;
   pdf.text('____________________________________________', margem, y);
   y += 5;
