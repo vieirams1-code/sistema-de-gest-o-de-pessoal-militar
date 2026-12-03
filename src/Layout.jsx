@@ -54,6 +54,7 @@ import GlobalMilitarSearch from '@/components/militar/GlobalMilitarSearch';
 import ImpersonationBanner from '@/components/auth/ImpersonationBanner';
 import { clearImpersonation } from '@/utils/impersonation';
 import AlertasOperacionais from '@/components/quadro/AlertasOperacionais';
+import MascoteBombeiro from '@/components/assistente/MascoteBombeiro';
 import QuickAccessWidget from '@/components/layout/QuickAccessWidget';
 import SgpThemeModeMount from '@/themes/sgpThemeModes/SgpThemeModeMount';
 import SgpThemeProfileSelector from '@/themes/sgpThemeModes/SgpThemeProfileSelector';
@@ -794,6 +795,8 @@ export default function Layout({ children, currentPageName }) {
       />
 
       {canAccessAction('perm_visualizar_quadro_operacional') && <AlertasOperacionais />}
+
+      {canAccessAction('perm_acessar_mascote_dados') && <MascoteBombeiro />}
 
       <style>{`
         .custom-scrollbar::-webkit-scrollbar { width: 5px; }

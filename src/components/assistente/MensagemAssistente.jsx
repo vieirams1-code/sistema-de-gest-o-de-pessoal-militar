@@ -1,0 +1,47 @@
+import React from 'react';
+import { AlertTriangle } from 'lucide-react';
+import MascoteAvatar from '@/components/assistente/MascoteAvatar';
+import TabelaResultadoAssistente from '@/components/assistente/TabelaResultadoAssistente';
+
+export default function MensagemAssistente({ mensagem }) {
+  if (mensagem.autor === 'usuario') {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#1e3a5f] px-3.5 py-2 text-sm text-white shadow-sm">
+          {mensagem.texto}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-start gap-2">
+      <div className="mt-0.5 shrink-0 rounded-full border border-amber-200 bg-amber-50 p-0.5">
+        <MascoteAvatar size={26} pensando={mensagem.pensando} />
+      </div>
+      <div className="min-w-0 max-w-[88%] rounded-2xl rounded-tl-sm border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm text-slate-800">
+        {mensagem.pensando ? (
+          <span className="flex items-center gap-1.5 text-xs text-slate-500">
+            Verificando os bancos de dados
+            <span className="flex gap-0.5">
+              <span className="h-1 w-1 animate-bounce rounded-full bg-slate-400 [animation-delay:0ms]" />
+              <span className="h-1 w-1 animate-bounce rounded-full bg-slate-400 [animation-delay:120ms]" />
+              <span className="h-1 w-1 animate-bounce rounded-full bg-slate-400 [animation-delay:240ms]" />
+            </span>
+          </span>
+        ) : (
+          <>
+            <p className="whitespace-pre-line leading-relaxed">{mensagem.texto}</p>
+            {mensagem.erro && (
+              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-red-600">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                {mensagem.erro}
+              </p>
+            )}
+            {mensagem.resultado && <TabelaResultadoAssistente resultado={mensagem.resultado} />}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

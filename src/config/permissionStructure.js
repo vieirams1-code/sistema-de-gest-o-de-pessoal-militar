@@ -450,6 +450,13 @@ export const permissionStructure = [
           { key: 'perm_visualizar_lotacao_militares', label: 'Visualizar Lotação de Militares' },
           { key: 'perm_gerir_lotacao_militares', label: 'Gerir Lotação de Militares', sensitive: true }
         ]
+      },
+      {
+        key: 'acesso_assistente_militar',
+        label: 'Assistente Soldado Bombeiro',
+        actions: [
+          { key: 'perm_acessar_mascote_dados', label: 'Acessar o Assistente Soldado Bombeiro', sensitive: true }
+        ]
       }
     ]
   }

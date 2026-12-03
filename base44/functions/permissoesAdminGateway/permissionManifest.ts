@@ -377,6 +377,12 @@ export const PERMISSION_MODULES = [
       "perm_visualizar_lotacao_militares",
       "perm_gerir_lotacao_militares"
     ]
+  },
+  {
+    "key": "acesso_assistente_militar",
+    "actions": [
+      "perm_acessar_mascote_dados"
+    ]
   }
 ] as const;
 export const CANONICAL_PERMISSION_KEYS = PERMISSION_MODULES.flatMap((m) => [m.key, ...m.actions]);
