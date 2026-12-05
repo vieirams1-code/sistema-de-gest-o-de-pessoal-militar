@@ -18,7 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Search, Users, Filter, FileSpreadsheet, FileText, ChevronDown } from 'lucide-react';
+import { Plus, Search, Users, Filter, FileSpreadsheet, FileText, ChevronDown, UserPlus } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -36,6 +36,7 @@ import { fetchScopedLotacoes } from '@/services/getScopedLotacoesClient';
 import { fetchPreviaAntiguidadeMilitares } from '@/services/getPreviaAntiguidadeMilitaresClient';
 import DataDebugPanel from '@/components/debug/DataDebugPanel';
 import PromocaoAtualModal from '@/components/antiguidade/PromocaoAtualModal';
+import PreCadastroMilitarModal from '@/components/militar/PreCadastroMilitarModal';
 import { QUADROS_FIXOS } from '@/utils/postoQuadroCompatibilidade';
 import { getEmojisEfetivo } from '@/utils/funcoesTags/tagsCompactasEfetivo';
 import { resolveTagVisual } from '@/utils/tags/tagPresenter';
@@ -211,6 +212,7 @@ export default function Militares() {
   const [pageOffset, setPageOffset] = useState(0);
   const [militaresAcumulados, setMilitaresAcumulados] = useState([]);
   const [selectedMilitarIds, setSelectedMilitarIds] = useState(new Set());
+  const [preCadastroOpen, setPreCadastroOpen] = useState(false);
   const [bulkPanelOpen, setBulkPanelOpen] = useState(false);
   const [bulkSaving, setBulkSaving] = useState(false);
   const [columnsDialogOpen, setColumnsDialogOpen] = useState(false);
@@ -1267,6 +1269,15 @@ export default function Militares() {
               </DropdownMenuContent>
             </DropdownMenu>
             {canAccessAction('adicionar_militares') && (
+              <Button
+                variant="outline"
+                onClick={() => setPreCadastroOpen(true)}
+                className="border-[#1e3a5f] text-[#1e3a5f] hover:bg-[#1e3a5f]/5"
+              >
+                <UserPlus className="w-4 h-4 mr-2" />Pré-cadastro
+              </Button>
+            )}
+            {canAccessAction('adicionar_militares') && (
               <Button onClick={() => navigate(createPageUrl('CadastrarMilitar'))} className="bg-[#1e3a5f] hover:bg-[#2d4a6f] text-white">
                 <Plus className="w-5 h-5 mr-2" />Novo Militar
               </Button>
@@ -1681,6 +1692,15 @@ export default function Militares() {
         open={Boolean(militarPromocaoAtual)}
         onOpenChange={(open) => { if (!open) setMilitarPromocaoAtual(null); }}
         militar={militarPromocaoAtual}
+      />
+      <PreCadastroMilitarModal
+        open={preCadastroOpen}
+        onOpenChange={setPreCadastroOpen}
+        onCriado={() => {
+          queryClient.invalidateQueries({ queryKey: ['militares-consulta-rapida-scoped'] });
+          queryClient.invalidateQueries({ queryKey: ['solicitacoes-atualizacao'] });
+          refetch();
+        }}
       />
       {militarDocumento && (
         <GerarDocumentoMilitarModal

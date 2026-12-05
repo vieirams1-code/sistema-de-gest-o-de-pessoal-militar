@@ -95,8 +95,13 @@ async function enriquecerMilitares(base44: any, solicitacoes: any[]): Promise<an
   });
 }
 
+const CAMPO_ATUALIZACAO_DIRETA = 'cadastro_complementar';
+
 function montarAtualizacaoMilitar(campoChave: string, valorFinal: any): Record<string, any> {
   const campo = texto(campoChave).toLowerCase();
+  // Registro guarda-chuva do pré-cadastro: representa a atualização cadastral
+  // pendente do militar, sem corresponder a um campo único da ficha.
+  if (campo === CAMPO_ATUALIZACAO_DIRETA) return {};
   const updatePayload: Record<string, any> = {
     data_ultima_conferencia: new Date().toISOString().slice(0, 10),
   };
@@ -191,14 +196,65 @@ async function decidirUma(base44: any, authz: any, payload: any, user: any) {
 
   const solicitacao = await base44.asServiceRole.entities.SolicitacaoAtualizacao.update(solicitacaoId, solUpdate);
   let militarAtualizado: any = null;
-  if (decisao === 'Aprovada' && sol.militar_id && sol.campo_chave) {
+  const atualizacaoMilitar = decisao === 'Aprovada' && sol.campo_chave
+    ? montarAtualizacaoMilitar(sol.campo_chave, valorFinal)
+    : {};
+  if (decisao === 'Aprovada' && sol.militar_id && Object.keys(atualizacaoMilitar).length > 0) {
     militarAtualizado = await base44.asServiceRole.entities.Militar.update(
       sol.militar_id,
-      montarAtualizacaoMilitar(sol.campo_chave, valorFinal),
+      atualizacaoMilitar,
     );
   }
 
   return json({ ok: true, solicitacao, militar_atualizado: militarAtualizado });
+}
+
+function podeCriarDireta(authz: any): boolean {
+  return isAdminReal(authz)
+    || authz?.actions?.adicionar_militares === true
+    || authz?.actions?.decidir_solicitacoes_cadastrais === true;
+}
+
+// Solicitação individual criada pelo gestor no pré-cadastro do militar.
+// Não depende de campanha cadastral e não altera nenhum campo da ficha.
+async function criarSolicitacaoDireta(base44: any, authz: any, payload: any) {
+  if (!podeCriarDireta(authz)) {
+    return json({ error: 'Sem permissão para registrar solicitação cadastral.' }, 403);
+  }
+
+  const militarId = texto(payload?.militar_id);
+  if (!militarId) return json({ error: 'Militar é obrigatório.' }, 400);
+  if (!await militarEstaNoEscopo(base44, authz, militarId)) {
+    return json({ error: 'Acesso negado: militar fora do escopo organizacional do gestor.' }, 403);
+  }
+
+  const pendentes = await base44.asServiceRole.entities.SolicitacaoAtualizacao
+    .filter({ militar_id: militarId, campo_chave: CAMPO_ATUALIZACAO_DIRETA, status: 'Pendente' })
+    .catch(() => []);
+  if (Array.isArray(pendentes) && pendentes.length > 0) {
+    return json({ ok: true, solicitacao: pendentes[0], ja_existia: true });
+  }
+
+  const militar = await base44.asServiceRole.entities.Militar.get(militarId).catch(() => null);
+  if (!militar) return json({ error: 'Militar não encontrado.' }, 404);
+
+  const hoje = new Date().toISOString().slice(0, 10);
+  const solicitacao = await base44.asServiceRole.entities.SolicitacaoAtualizacao.create({
+    militar_id: militarId,
+    militar_nome: militar.nome_completo || militar.nome_guerra || '',
+    militar_posto: militar.posto_graduacao || '',
+    militar_matricula: militar.matricula || '',
+    campo_chave: CAMPO_ATUALIZACAO_DIRETA,
+    campo_label: 'Atualização Cadastral Completa',
+    valor_atual: '',
+    valor_proposto: 'Aguardando preenchimento do militar no Portal',
+    justificativa: texto(payload?.justificativa)
+      || `Pré-cadastro realizado em ${hoje.split('-').reverse().join('/')}. O militar deve completar a atualização cadastral no Portal do Militar.`,
+    status: 'Pendente',
+    data_solicitacao: hoje,
+  });
+
+  return json({ ok: true, solicitacao });
 }
 
 async function decidirLote(base44: any, authz: any, payload: any, user: any) {
@@ -277,6 +333,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'LISTAR' || action === 'LIST') return await listar(base44, authz, payload?.status);
+    if (action === 'CRIAR_DIRETA') return await criarSolicitacaoDireta(base44, authz, payload);
     if (action === 'DECIDIR') return await decidirUma(base44, authz, payload, user);
     if (action === 'DECIDIR_LOTE') return await decidirLote(base44, authz, payload, user);
 

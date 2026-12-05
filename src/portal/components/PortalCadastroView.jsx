@@ -292,6 +292,8 @@ export default function PortalCadastroView({ onBack }) {
   const cad = data?.cadastro || {};
   const dependentes = data?.dependentes || [];
   const solicitacoes = data?.solicitacoes || [];
+  // Registro guarda-chuva do pré-cadastro é controle interno do RH, não uma proposta do militar.
+  const solicitacoesExibiveis = solicitacoes.filter((sol) => sol?.campo_chave !== 'cadastro_complementar');
 
   const solicitacoesValidas = (solicitacoes || []).filter(
     (s) => s.status !== 'Rejeitada' && s.valor_proposto && String(s.valor_proposto).trim() !== ''
@@ -947,16 +949,16 @@ export default function PortalCadastroView({ onBack }) {
       </div>
 
       {/* HISTÓRICO DE SOLICITAÇÕES RECENTES */}
-      {solicitacoes.length > 0 && (
+      {solicitacoesExibiveis.length > 0 && (
         <Card className="border-slate-200 shadow-sm">
           <CardHeader className="pb-3 border-b border-slate-100">
             <CardTitle className="text-sm font-bold text-slate-800 flex items-center">
               <Clock className="w-4 h-4 mr-2 text-blue-600" />
-              Suas Solicitações de Alteração ao RH ({solicitacoes.length})
+              Suas Solicitações de Alteração ao RH ({solicitacoesExibiveis.length})
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 text-xs space-y-2">
-            {solicitacoes.map((sol) => (
+            {solicitacoesExibiveis.map((sol) => (
               <div key={sol.id} className="p-3 bg-white rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <div className="flex items-center space-x-2">
