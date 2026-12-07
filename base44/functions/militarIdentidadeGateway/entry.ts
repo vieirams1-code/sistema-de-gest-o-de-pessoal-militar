@@ -111,7 +111,10 @@ async function findStrongDuplicate(base44, { cpf, nomeCanonico, dataNascimento, 
   const dataNorm = String(dataNascimento || '').trim();
   const lists = [];
   if (cpfNorm) lists.push(await base44.asServiceRole.entities.Militar.filter({ cpf: cpfNorm }));
-  if (nomeNorm && dataNorm) lists.push(await base44.asServiceRole.entities.Militar.filter({ nome_canonico: nomeNorm, data_nascimento: dataNorm }));
+  if (nomeNorm && dataNorm) {
+    const porDataNascimento = await base44.asServiceRole.entities.Militar.filter({ data_nascimento: dataNorm });
+    lists.push((porDataNascimento || []).filter((m) => normNome(m?.nome_completo) === nomeNorm));
+  }
   for (const list of lists) {
     const found = (list || []).find((m) => String(m?.id || '') !== String(excludeMilitarId || ''));
     if (found) return found;
