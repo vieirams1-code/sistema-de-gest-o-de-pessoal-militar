@@ -8,13 +8,19 @@ export default function FolhaAlteracaoPromocaoPrintStyles() {
       @media print {
         @page { size: A4; margin: 15mm 18mm 18mm 18mm; }
 
-        body * { visibility: hidden !important; }
-        .fap-print-root, .fap-print-root * { visibility: visible !important; }
+        html, body {
+          height: auto !important;
+          min-height: 0 !important;
+          overflow: visible !important;
+          background: #fff !important;
+        }
+
+        /* Remove todo o conteúdo da aplicação do fluxo de impressão:
+           evita páginas em branco ao final do documento. */
+        body > *:not(.fap-print-root) { display: none !important; }
 
         .fap-print-root {
           display: block !important;
-          position: absolute !important;
-          inset: 0 !important;
           width: 100% !important;
           margin: 0 !important;
           padding: 0 !important;

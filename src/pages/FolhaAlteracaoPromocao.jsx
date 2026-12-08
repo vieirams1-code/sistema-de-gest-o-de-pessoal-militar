@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -31,7 +32,18 @@ function carregarAssinatura(chave) {
   } catch {
     // preferência local indisponível: usa o padrão
   }
-  return { local: 'Campo Grande - MS', data: hojeISO(), nome: '', posto: '', matricula: '', funcao: '' };
+  return {
+    local: 'Campo Grande - MS',
+    data: hojeISO(),
+    militar_id: '',
+    assinante: null,
+    nome: '',
+    posto: '',
+    posto_quadro: '',
+    quadro: '',
+    matricula: '',
+    funcao: '',
+  };
 }
 
 export default function FolhaAlteracaoPromocao() {
@@ -234,16 +246,19 @@ export default function FolhaAlteracaoPromocao() {
         onSalvar={salvarAssinatura}
       />
 
-      <div className="fap-print-root">
-        {folhasImpressao.map((folha) => (
-          <FolhaAlteracaoPromocaoDocumento
-            key={folha.id}
-            folha={folha}
-            periodo={periodo}
-            assinatura={assinatura}
-          />
-        ))}
-      </div>
+      {createPortal(
+        <div className="fap-print-root">
+          {folhasImpressao.map((folha) => (
+            <FolhaAlteracaoPromocaoDocumento
+              key={folha.id}
+              folha={folha}
+              periodo={periodo}
+              assinatura={assinatura}
+            />
+          ))}
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

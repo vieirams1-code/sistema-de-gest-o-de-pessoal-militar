@@ -10,23 +10,40 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-
-const CAMPOS = [
-  { chave: 'local', rotulo: 'Local da assinatura', placeholder: 'Campo Grande - MS' },
-  { chave: 'nome', rotulo: 'Nome do comandante/assinante', placeholder: 'Rodrigo Araújo Lima' },
-  { chave: 'posto', rotulo: 'Posto e quadro', placeholder: 'CAP QOBM' },
-  { chave: 'matricula', rotulo: 'Matrícula', placeholder: '112.813-022' },
-  { chave: 'funcao', rotulo: 'Função', placeholder: 'Comandante do 1ºSGBM/1º GBM' },
-];
+import SeletorAssinanteMilitar, {
+  montarPostoQuadro,
+  resolverMatriculaAssinante,
+} from '@/components/folha-alteracao-promocao/SeletorAssinanteMilitar';
 
 export default function ConfiguracaoAssinaturaFolhaModal({ open, onOpenChange, valor, onSalvar }) {
   const [form, setForm] = useState(valor || {});
+  const [assinante, setAssinante] = useState(null);
 
   useEffect(() => {
-    if (open) setForm(valor || {});
+    if (!open) return;
+    setForm(valor || {});
+    setAssinante(valor?.assinante || null);
   }, [open, valor]);
 
   const atualizar = (chave, conteudo) => setForm((prev) => ({ ...prev, [chave]: conteudo }));
+
+  const cargo = String(form.funcao || '').trim();
+  const podeSalvar = Boolean(assinante?.id) && Boolean(cargo);
+
+  const salvar = () => {
+    onSalvar({
+      ...form,
+      militar_id: assinante?.id || '',
+      assinante: assinante || null,
+      nome: String(assinante?.nome_completo || '').trim(),
+      posto: String(assinante?.posto_graduacao || '').trim(),
+      posto_quadro: montarPostoQuadro(assinante || {}),
+      quadro: String(assinante?.quadro || '').trim(),
+      matricula: resolverMatriculaAssinante(assinante || {}),
+      funcao: cargo,
+    });
+    onOpenChange(false);
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -34,7 +51,7 @@ export default function ConfiguracaoAssinaturaFolhaModal({ open, onOpenChange, v
         <DialogHeader>
           <DialogTitle>Assinatura da folha</DialogTitle>
           <DialogDescription>
-            Dados impressos no rodapé de cada folha gerada.
+            Selecione o militar do efetivo que assina e informe o cargo. Os dados são impressos ao final de cada folha.
           </DialogDescription>
         </DialogHeader>
 
@@ -62,23 +79,33 @@ export default function ConfiguracaoAssinaturaFolhaModal({ open, onOpenChange, v
             </div>
           </div>
 
-          {CAMPOS.filter((campo) => campo.chave !== 'local').map((campo) => (
-            <div key={campo.chave}>
-              <Label htmlFor={`fap-${campo.chave}`}>{campo.rotulo}</Label>
-              <Input
-                id={`fap-${campo.chave}`}
-                value={form[campo.chave] || ''}
-                onChange={(e) => atualizar(campo.chave, e.target.value)}
-                placeholder={campo.placeholder}
-                className="mt-1"
-              />
+          <div>
+            <Label>Militar assinante</Label>
+            <div className="mt-1">
+              <SeletorAssinanteMilitar militar={assinante} onSelecionar={setAssinante} />
             </div>
-          ))}
+            {assinante?.id && (
+              <p className="mt-1 text-xs text-slate-500">
+                Matrícula {resolverMatriculaAssinante(assinante) || '—'}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <Label htmlFor="fap-funcao">Cargo / função do assinante</Label>
+            <Input
+              id="fap-funcao"
+              value={form.funcao || ''}
+              onChange={(e) => atualizar('funcao', e.target.value)}
+              placeholder="Comandante do 1ºSGBM/1º GBM"
+              className="mt-1"
+            />
+          </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={() => { onSalvar(form); onOpenChange(false); }}>Salvar</Button>
+          <Button onClick={salvar} disabled={!podeSalvar}>Salvar</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

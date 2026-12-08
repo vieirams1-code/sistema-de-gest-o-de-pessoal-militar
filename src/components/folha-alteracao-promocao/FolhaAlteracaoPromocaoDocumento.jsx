@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatarDataExtenso } from '@/utils/folhaAlteracaoPromocao/semestreFolhaAlteracao';
 import { normalizarTextoFolha } from '@/utils/folhaAlteracaoPromocao/normalizarTextoFolha';
+import { abreviarPostoGraduacao } from '@/components/folha-alteracoes/postoGraduacao';
 
 function normalizarConteudo(conteudo = []) {
   return conteudo.map((texto) => normalizarTextoFolha(texto)).filter(Boolean);
@@ -39,8 +40,12 @@ export default function FolhaAlteracaoPromocaoDocumento({ folha, periodo, assina
   const itens = montarItens(folha);
   const local = String(assinatura?.local || '').trim();
   const dataAssinatura = formatarDataExtenso(assinatura?.data);
-  const nomeAssinante = String(assinatura?.nome || '').trim().toUpperCase();
-  const postoAssinante = String(assinatura?.posto || '').trim().toUpperCase();
+  const nomeAssinante = String(assinatura?.nome || '').trim();
+  const postoQuadroAssinante = String(assinatura?.posto_quadro || '').trim().toUpperCase()
+    || [
+      abreviarPostoGraduacao(assinatura?.posto),
+      String(assinatura?.quadro || '').trim().toUpperCase(),
+    ].filter(Boolean).join(' ');
   const matriculaAssinante = String(assinatura?.matricula || '').trim();
   const funcaoAssinante = String(assinatura?.funcao || '').trim();
 
@@ -68,8 +73,11 @@ export default function FolhaAlteracaoPromocaoDocumento({ folha, periodo, assina
 
       <footer className="mt-10 text-center leading-[1.5]">
         <p>{[local, dataAssinatura].filter(Boolean).join(', ')}{dataAssinatura ? '.' : ''}</p>
-        {(nomeAssinante || postoAssinante) && (
-          <p className="mt-6 font-bold uppercase">{[nomeAssinante, postoAssinante].filter(Boolean).join(' – ')}</p>
+        {(nomeAssinante || postoQuadroAssinante) && (
+          <p className="mt-6">
+            {nomeAssinante && <span className="font-bold">{nomeAssinante}</span>}
+            {postoQuadroAssinante && `${nomeAssinante ? ' – ' : ''}${postoQuadroAssinante}`}
+          </p>
         )}
         {matriculaAssinante && <p>Matrícula {matriculaAssinante}</p>}
         {funcaoAssinante && <p>{funcaoAssinante}</p>}
