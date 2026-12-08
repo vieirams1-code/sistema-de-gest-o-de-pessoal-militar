@@ -321,6 +321,28 @@
     "data_retorno_efeito": {
       "type": "string",
       "format": "date"
+    },
+    "curso_nome": {
+      "type": "string",
+      "description": "Nome do curso conclu\u00eddo (extens\u00e3o/especializa\u00e7\u00e3o ou gradua\u00e7\u00e3o/p\u00f3s-gradua\u00e7\u00e3o)."
+    },
+    "curso_instituicao": {
+      "type": "string",
+      "description": "Institui\u00e7\u00e3o promotora do curso (ex.: Secretaria Nacional de Seguran\u00e7a P\u00fablica (SENASP))."
+    },
+    "curso_carga_horaria": {
+      "type": "string",
+      "description": "Carga hor\u00e1ria do curso, em horas-aula (ex.: 60)."
+    },
+    "curso_data_inicio": {
+      "type": "string",
+      "format": "date",
+      "description": "Data de in\u00edcio do per\u00edodo de realiza\u00e7\u00e3o do curso."
+    },
+    "curso_data_fim": {
+      "type": "string",
+      "format": "date",
+      "description": "Data de t\u00e9rmino do per\u00edodo de realiza\u00e7\u00e3o do curso."
     }
   },
   "required": [

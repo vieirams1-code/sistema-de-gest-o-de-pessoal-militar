@@ -95,11 +95,23 @@ export default function FolhaAlteracaoPromocao() {
 
   useEffect(() => {
     if (!folhasImpressao.length) return undefined;
+    let cancelado = false;
+    const limpar = () => {
+      if (!cancelado) setFolhasImpressao([]);
+    };
+    window.addEventListener('afterprint', limpar);
     const timer = setTimeout(() => {
+      if (cancelado) return;
       window.print();
-      setFolhasImpressao([]);
-    }, 150);
-    return () => clearTimeout(timer);
+      // Mantém as folhas montadas até o navegador concluir a geração da prévia;
+      // desmontar antes disso imprime páginas em branco.
+      setTimeout(limpar, 1500);
+    }, 250);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+      window.removeEventListener('afterprint', limpar);
+    };
   }, [folhasImpressao]);
 
   const alternarUnidade = (unidade) => {
@@ -127,6 +139,7 @@ export default function FolhaAlteracaoPromocao() {
 
   const imprimir = (lista) => {
     if (!lista.length) return;
+    setFolhaPreview(null);
     setFolhasImpressao(lista);
   };
 

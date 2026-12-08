@@ -9,14 +9,16 @@ export default function FolhaAlteracaoPromocaoPrintStyles() {
         @page { size: A4; margin: 15mm 18mm 18mm 18mm; }
 
         html, body {
+          margin: 0 !important;
+          padding: 0 !important;
           height: auto !important;
           min-height: 0 !important;
           overflow: visible !important;
           background: #fff !important;
         }
 
-        /* Remove todo o conteúdo da aplicação do fluxo de impressão:
-           evita páginas em branco ao final do documento. */
+        /* Remove a aplicação inteira do fluxo de impressão.
+           Sem isso o layout da tela gera páginas em branco. */
         body > *:not(.fap-print-root) { display: none !important; }
 
         .fap-print-root {
@@ -28,23 +30,24 @@ export default function FolhaAlteracaoPromocaoPrintStyles() {
         }
 
         .fap-sheet {
-          break-after: page;
-          page-break-after: always;
           border: none !important;
           border-radius: 0 !important;
           box-shadow: none !important;
           padding: 0 !important;
           margin: 0 !important;
           max-width: none !important;
+          break-inside: auto;
+          page-break-inside: auto;
         }
 
-        .fap-sheet:last-child {
-          break-after: auto;
-          page-break-after: auto;
+        .fap-sheet + .fap-sheet {
+          break-before: page;
+          page-break-before: always;
         }
 
         .fap-item {
           break-inside: avoid-page;
+          page-break-inside: avoid;
         }
 
         .fap-item-texto {

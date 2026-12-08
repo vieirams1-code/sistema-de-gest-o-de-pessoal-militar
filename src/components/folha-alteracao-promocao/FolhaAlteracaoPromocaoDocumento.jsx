@@ -74,7 +74,7 @@ export default function FolhaAlteracaoPromocaoDocumento({ folha, periodo, assina
       <footer className="mt-10 text-center leading-[1.5]">
         <p>{[local, dataAssinatura].filter(Boolean).join(', ')}{dataAssinatura ? '.' : ''}</p>
         {(nomeAssinante || postoQuadroAssinante) && (
-          <p className="mt-6">
+          <p className="mt-16">
             {nomeAssinante && <span className="font-bold">{nomeAssinante}</span>}
             {postoQuadroAssinante && `${nomeAssinante ? ' – ' : ''}${postoQuadroAssinante}`}
           </p>

@@ -1560,6 +1560,7 @@ export default function CadastrarRegistroRP() {
                   todasPublicacoesFormatadas={publicacoesMilitar}
                   publicacoesElegiveis={publicacoesMilitar}
                   formatarDataExtenso={formatarDataExtenso}
+                  onEditarTextoManualmente={() => setTextoEditadoManualmente(true)}
                 />
               )}
 

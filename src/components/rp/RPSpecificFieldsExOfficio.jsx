@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -18,7 +19,9 @@ export default function RPSpecificFieldsExOfficio({
   formatarDataExtenso,
   periodosAquisitivosMilitar = [],
   descontosFeriasMilitar = [],
+  onEditarTextoManualmente,
 }) {
+  const [textoProprioAberto, setTextoProprioAberto] = useState(false);
   const publicacoesDisponiveis = publicacoesElegiveis || todasPublicacoesFormatadas.filter(p => p.numero_bg && p.data_bg);
 
   switch (tipoRegistro) {
@@ -48,16 +51,88 @@ export default function RPSpecificFieldsExOfficio({
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
           <h3 className="text-lg font-semibold text-[#1e3a5f] mb-1">{tipoRegistro}</h3>
           <p className="text-sm text-slate-500 mb-4">
-            Descreva o curso exatamente como consta no certificado. O texto abaixo é aplicado ao template da publicação.
+            Preencha conforme o certificado. O sistema monta o texto do BG; se a publicação já existe no SIP, use o texto pronto.
           </p>
-          <Label>Dados do curso</Label>
-          <Textarea
-            value={formData.texto_complemento}
-            onChange={(e) => handleChange('texto_complemento', e.target.value)}
-            className="mt-1.5"
-            rows={5}
-            placeholder="o Curso de Especialização em Gestão Pública, pela Universidade Federal de Mato Grosso do Sul, com carga horária de 420 horas, concluído em 12/06/2025"
-          />
+          <div className="space-y-4">
+            <FormField
+              label="Nome do curso"
+              name="curso_nome"
+              value={formData.curso_nome}
+              onChange={handleChange}
+              placeholder="Ex: Busca e Resgate em Estruturas Colapsadas"
+              required
+            />
+            <FormField
+              label="Instituição promotora"
+              name="curso_instituicao"
+              value={formData.curso_instituicao}
+              onChange={handleChange}
+              placeholder="Ex: Secretaria Nacional de Segurança Pública (SENASP)"
+              required
+            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <FormField
+                label="Início do curso"
+                name="curso_data_inicio"
+                value={formData.curso_data_inicio}
+                onChange={handleChange}
+                type="date"
+                required
+              />
+              <FormField
+                label="Término do curso"
+                name="curso_data_fim"
+                value={formData.curso_data_fim}
+                onChange={handleChange}
+                type="date"
+                required
+              />
+              <FormField
+                label="Carga horária (horas-aula)"
+                name="curso_carga_horaria"
+                value={formData.curso_carga_horaria}
+                onChange={handleChange}
+                placeholder="Ex: 60"
+                required
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
+              <div>
+                <p className="text-sm font-medium text-slate-700">Texto pronto do SIP</p>
+                <p className="text-xs text-slate-500">
+                  Use quando a publicação já está no SIP e basta registrá-la aqui.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setTextoProprioAberto((prev) => !prev)}
+              >
+                {textoProprioAberto ? 'Ocultar texto pronto' : 'Colar texto do SIP'}
+              </Button>
+            </div>
+
+            {textoProprioAberto && (
+              <div>
+                <Label>Texto da publicação</Label>
+                <Textarea
+                  value={formData.texto_publicacao || ''}
+                  onChange={(e) => {
+                    onEditarTextoManualmente?.();
+                    handleChange('texto_publicacao', e.target.value);
+                  }}
+                  className="mt-1.5"
+                  rows={6}
+                  placeholder="Cole aqui o texto exatamente como consta no SIP..."
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  O texto colado substitui o texto gerado pelo template.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       );
 

@@ -568,6 +568,34 @@ const VARS_POR_TIPO = {
       { v: '{{inicio_termino}}', desc: 'Início ou término' },
     ]
   },
+  'Curso de Extensão ou Especialização': {
+    grupo: 'Cursos',
+    cor: 'teal',
+    variaveis: [
+      { v: '{{posto_nome}}', desc: 'Posto/Graduação + [QUADRO]' },
+      { v: '{{nome_completo}}', desc: 'Nome completo' },
+      { v: '{{matricula}}', desc: 'Matrícula' },
+      { v: '{{curso_nome}}', desc: 'Nome do curso' },
+      { v: '{{curso_instituicao}}', desc: 'Instituição promotora' },
+      { v: '{{curso_data_inicio}}', desc: 'Início do curso' },
+      { v: '{{curso_data_fim}}', desc: 'Término do curso' },
+      { v: '{{curso_carga_horaria}}', desc: 'Carga horária em horas-aula' },
+    ]
+  },
+  'Curso de Graduação ou Pós-Graduação': {
+    grupo: 'Cursos',
+    cor: 'teal',
+    variaveis: [
+      { v: '{{posto_nome}}', desc: 'Posto/Graduação + [QUADRO]' },
+      { v: '{{nome_completo}}', desc: 'Nome completo' },
+      { v: '{{matricula}}', desc: 'Matrícula' },
+      { v: '{{curso_nome}}', desc: 'Nome do curso' },
+      { v: '{{curso_instituicao}}', desc: 'Instituição promotora' },
+      { v: '{{curso_data_inicio}}', desc: 'Início do curso' },
+      { v: '{{curso_data_fim}}', desc: 'Término do curso' },
+      { v: '{{curso_carga_horaria}}', desc: 'Carga horária em horas-aula' },
+    ]
+  },
   'Designação de Função': {
     grupo: 'Designação de Função',
     cor: 'blue',
