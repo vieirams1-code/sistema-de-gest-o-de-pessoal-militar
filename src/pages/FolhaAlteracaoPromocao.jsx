@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -9,6 +8,7 @@ import { carregarDadosFolhaAlteracao } from '@/services/folhaAlteracaoPromocaoSe
 import { resolverSemestrePadrao } from '@/utils/folhaAlteracaoPromocao/semestreFolhaAlteracao';
 import FolhaAlteracaoPromocaoDocumento from '@/components/folha-alteracao-promocao/FolhaAlteracaoPromocaoDocumento';
 import FolhaAlteracaoPromocaoPrintStyles from '@/components/folha-alteracao-promocao/FolhaAlteracaoPromocaoPrintStyles';
+import ImpressaoFolhaAlteracao from '@/components/folha-alteracao-promocao/ImpressaoFolhaAlteracao';
 import ConfiguracaoAssinaturaFolhaModal from '@/components/folha-alteracao-promocao/ConfiguracaoAssinaturaFolhaModal';
 import FiltrosFolhaAlteracao from '@/components/folha-alteracao-promocao/FiltrosFolhaAlteracao';
 import ListaFolhasAlteracao from '@/components/folha-alteracao-promocao/ListaFolhasAlteracao';
@@ -93,26 +93,7 @@ export default function FolhaAlteracaoPromocao() {
     setSelecionados(folhasFiltradas.map((folha) => folha.id));
   }, [data, modo, militarId, unidadesSelecionadas]);
 
-  useEffect(() => {
-    if (!folhasImpressao.length) return undefined;
-    let cancelado = false;
-    const limpar = () => {
-      if (!cancelado) setFolhasImpressao([]);
-    };
-    window.addEventListener('afterprint', limpar);
-    const timer = setTimeout(() => {
-      if (cancelado) return;
-      window.print();
-      // Mantém as folhas montadas até o navegador concluir a geração da prévia;
-      // desmontar antes disso imprime páginas em branco.
-      setTimeout(limpar, 1500);
-    }, 250);
-    return () => {
-      cancelado = true;
-      clearTimeout(timer);
-      window.removeEventListener('afterprint', limpar);
-    };
-  }, [folhasImpressao]);
+  const finalizarImpressao = () => setFolhasImpressao([]);
 
   const alternarUnidade = (unidade) => {
     setUnidadesSelecionadas((prev) => (
@@ -259,19 +240,16 @@ export default function FolhaAlteracaoPromocao() {
         onSalvar={salvarAssinatura}
       />
 
-      {createPortal(
-        <div className="fap-print-root">
-          {folhasImpressao.map((folha) => (
-            <FolhaAlteracaoPromocaoDocumento
-              key={folha.id}
-              folha={folha}
-              periodo={periodo}
-              assinatura={assinatura}
-            />
-          ))}
-        </div>,
-        document.body,
-      )}
+      <ImpressaoFolhaAlteracao folhas={folhasImpressao} onFinalizar={finalizarImpressao}>
+        {folhasImpressao.map((folha) => (
+          <FolhaAlteracaoPromocaoDocumento
+            key={folha.id}
+            folha={folha}
+            periodo={periodo}
+            assinatura={assinatura}
+          />
+        ))}
+      </ImpressaoFolhaAlteracao>
     </div>
   );
 }
