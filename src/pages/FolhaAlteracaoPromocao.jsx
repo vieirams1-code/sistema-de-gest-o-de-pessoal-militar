@@ -203,7 +203,7 @@ export default function FolhaAlteracaoPromocao() {
       </div>
 
       <Dialog open={Boolean(folhaPreview)} onOpenChange={(aberto) => !aberto && setFolhaPreview(null)}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-w-[230mm]">
           <DialogHeader>
             <DialogTitle className="text-base">
               {folhaPreview?.identificacao}
@@ -214,7 +214,7 @@ export default function FolhaAlteracaoPromocao() {
               folha={folhaPreview}
               periodo={periodo}
               assinatura={assinatura}
-              className="mx-auto max-w-[190mm] border border-slate-300 p-8 shadow-sm"
+              className="mx-auto max-w-[210mm] border border-slate-300 px-[18mm] py-[15mm] shadow-sm"
             />
           </div>
           <div className="flex justify-end gap-2">

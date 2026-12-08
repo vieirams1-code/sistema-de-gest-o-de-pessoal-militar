@@ -1,13 +1,18 @@
 import React from 'react';
 import { formatarDataExtenso } from '@/utils/folhaAlteracaoPromocao/semestreFolhaAlteracao';
+import { normalizarTextoFolha } from '@/utils/folhaAlteracaoPromocao/normalizarTextoFolha';
+
+function normalizarConteudo(conteudo = []) {
+  return conteudo.map((texto) => normalizarTextoFolha(texto)).filter(Boolean);
+}
 
 function montarItens(folha) {
   return [
-    { numero: 1, rotulo: 'COMPORTAMENTO', conteudo: [`“${folha.comportamento}”`], inline: true },
-    { numero: 2, rotulo: 'PUNIÇÕES DISCIPLINARES COMO SARGENTO BM', conteudo: folha.punicoes },
-    { numero: 3, rotulo: 'ELOGIOS POR AÇÃO BRAVURA OU AÇÃO MERITÓRIA', conteudo: folha.elogios },
-    { numero: 4, rotulo: 'CURSOS PROFISSIONAIS DE EXTENSÃO OU ESPECIALIZAÇÃO', conteudo: folha.cursosExtensao },
-    { numero: 5, rotulo: 'CURSOS DE GRADUAÇÃO E PÓS-GRADUAÇÃO', conteudo: folha.cursosGraduacao },
+    { numero: 1, rotulo: 'COMPORTAMENTO', conteudo: normalizarConteudo([`“${folha.comportamento}”`]), inline: true },
+    { numero: 2, rotulo: 'PUNIÇÕES DISCIPLINARES COMO SARGENTO BM', conteudo: normalizarConteudo(folha.punicoes) },
+    { numero: 3, rotulo: 'ELOGIOS POR AÇÃO BRAVURA OU AÇÃO MERITÓRIA', conteudo: normalizarConteudo(folha.elogios) },
+    { numero: 4, rotulo: 'CURSOS PROFISSIONAIS DE EXTENSÃO OU ESPECIALIZAÇÃO', conteudo: normalizarConteudo(folha.cursosExtensao) },
+    { numero: 5, rotulo: 'CURSOS DE GRADUAÇÃO E PÓS-GRADUAÇÃO', conteudo: normalizarConteudo(folha.cursosGraduacao) },
   ];
 }
 
@@ -22,7 +27,7 @@ function ItemFolha({ item }) {
         {item.inline && <span className="ml-1 font-bold">{item.conteudo[0]}</span>}
       </p>
       {!semRegistro && !item.inline && item.conteudo.map((texto, indice) => (
-        <p key={indice} className="fap-item-texto">{texto}</p>
+        <p key={indice} className="fap-item-texto text-justify [text-justify:inter-word]">{texto}</p>
       ))}
     </div>
   );

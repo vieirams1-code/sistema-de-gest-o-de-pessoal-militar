@@ -44,8 +44,11 @@ export default function FolhaAlteracaoPromocaoPrintStyles() {
         .fap-item-texto {
           text-align: justify !important;
           text-justify: inter-word !important;
+          hyphens: none !important;
           margin: 1mm 0 0 0 !important;
-          white-space: pre-line !important;
+          white-space: normal !important;
+          word-break: normal !important;
+          overflow-wrap: break-word !important;
         }
       }
     `}</style>
