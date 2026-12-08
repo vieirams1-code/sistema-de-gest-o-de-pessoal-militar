@@ -1,3 +1,5 @@
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 import { getTemplateAtivoPorTipo } from '../rp/templateValidation.js';
 import { aplicarTemplate } from '../utils/templateUtils.js';
 import { formatarData } from './procedimentoConfig.js';
@@ -41,7 +43,7 @@ const VARIAVEIS_COMUNS = {
   tipo_procedimento: 'Tipo por extenso, por exemplo Processo Administrativo Disciplinar (PAD)',
   numero_procedimento: 'Número do procedimento na ficha',
   numero_portaria: 'Número da portaria de instauração',
-  data_portaria: 'Data da portaria de instauração',
+  data_portaria: 'Data da portaria de instauração, por extenso (ex.: 16 de setembro de 2026)',
   portaria_referencia: 'Número e data da portaria, formatados como uma referência',
   data_instauracao: 'Data da instauração',
   prazo_final: 'Prazo final cadastrado',
@@ -77,6 +79,14 @@ export function listarVariaveisTemplateProcedimento(ato) {
 }
 
 const dataOuVazio = (valor) => valor ? formatarData(valor) : '';
+
+const formatarDataPorExtenso = (valor) => {
+  const texto = String(valor || '').slice(0, 10);
+  if (!texto) return '';
+  const data = new Date(`${texto}T00:00:00`);
+  if (Number.isNaN(data.getTime())) return '';
+  return format(data, "d 'de' MMMM 'de' yyyy", { locale: ptBR });
+};
 const identificar = (partes, matricula) => {
   const nome = partes.filter(Boolean).join(' ');
   return nome && matricula ? `${nome}, matrícula nº ${matricula}` : nome;
@@ -86,7 +96,8 @@ export function montarVariaveisTemplateProcedimento({ procedimento, ato, prazo, 
   const encarregado = identificar([procedimento.encarregado_posto, procedimento.encarregado_quadro, procedimento.encarregado_nome], procedimento.encarregado_matricula);
   const militar = form.militar_id ? identificar([form.militar_posto, form.militar_nome], form.militar_matricula) : '';
   const encarregadoJaMencionado = ato === TIPOS_RP_PROCEDIMENTO.instauracao && form.militar_id === procedimento.encarregado_id && encarregado;
-  const data_portaria = dataOuVazio(procedimento.data_portaria);
+  const data_portaria = formatarDataPorExtenso(procedimento.data_portaria);
+  const data_portaria_numerica = dataOuVazio(procedimento.data_portaria);
   return {
     autoridade_instauradora: procedimento.autoridade_instauradora?.trim() || 'A autoridade competente',
     tipo_procedimento: procedimento.tipo_procedimento === 'PAD' ? 'Processo Administrativo Disciplinar (PAD)' : procedimento.tipo_procedimento || '',
@@ -94,7 +105,7 @@ export function montarVariaveisTemplateProcedimento({ procedimento, ato, prazo, 
     numero_portaria: procedimento.numero_portaria || '',
     data_portaria,
     portaria_referencia: procedimento.numero_portaria
-      ? `Portaria nº ${procedimento.numero_portaria}${data_portaria ? `, de ${data_portaria}` : ''}`
+      ? `Portaria nº ${procedimento.numero_portaria}${data_portaria_numerica ? `, de ${data_portaria_numerica}` : ''}`
       : 'portaria de instauração',
     data_instauracao: dataOuVazio(procedimento.data_instauracao),
     prazo_final: dataOuVazio(prazo?.data_fim || procedimento.prazo_final),
