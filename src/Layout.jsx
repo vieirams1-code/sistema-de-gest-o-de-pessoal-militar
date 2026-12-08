@@ -101,6 +101,7 @@ const menuGroups = [
           { name: 'Registros Militar', page: 'RegistrosMilitar', icon: ScrollText, moduleKey: 'registros_militar', actionKey: 'perm_visualizar_registros_militar' },
           { name: 'Conferência Cadastral', page: 'ConferenciasMilitares', icon: ShieldCheck, moduleKey: 'acesso_conferencias_militares', actionKey: 'perm_visualizar_conferencias_militares' },
           { name: 'Armamentos', page: 'Armamentos', icon: Sword, moduleKey: 'armamentos', actionKey: 'perm_visualizar_armamentos' },
+          { name: 'Folha Alteração (Promoção)', page: 'FolhaAlteracaoPromocao', icon: FileSpreadsheet, moduleKey: 'militares', actionKey: 'visualizar_militares' },
         ],
       },
       {

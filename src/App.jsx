@@ -15,6 +15,7 @@ import RequireAction from '@/components/auth/RequireAction.jsx';
 import DiagnosticoAcesso from '@/pages/DiagnosticoAcesso';
 import Procedimentos from '@/pages/Procedimentos';
 import ConciliacaoDOEMS from '@/pages/ConciliacaoDOEMS';
+import FolhaAlteracaoPromocao from '@/pages/FolhaAlteracaoPromocao';
 import DescontosFerias from '@/pages/DescontosFerias';
 import InativacaoPeriodoLote from '@/pages/InativacaoPeriodoLote';
 import SaneamentoCadastral from '@/pages/SaneamentoCadastral';
@@ -389,6 +390,21 @@ function App() {
                     moduleName="Conciliação de Documentos"
                   >
                     <ConciliacaoDOEMS />
+                  </RequireAction>
+                </AuthenticatedAppWrapper>
+              }
+            />
+            {/* Folha de Alteração para Fins de Promoção (Praças) — dentro do Efetivo */}
+            <Route
+              path="/FolhaAlteracaoPromocao"
+              element={
+                <AuthenticatedAppWrapper currentPageName="FolhaAlteracaoPromocao">
+                  <RequireAction
+                    moduleKey="militares"
+                    actionKeys={['visualizar_militares', 'adicionar_militares', 'editar_militares']}
+                    moduleName="Efetivo"
+                  >
+                    <FolhaAlteracaoPromocao />
                   </RequireAction>
                 </AuthenticatedAppWrapper>
               }

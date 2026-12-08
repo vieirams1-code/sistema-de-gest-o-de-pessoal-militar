@@ -42,6 +42,25 @@ export default function RPSpecificFieldsExOfficio({
         </div>
       );
 
+    case 'Curso de Extensão ou Especialização':
+    case 'Curso de Graduação ou Pós-Graduação':
+      return (
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+          <h3 className="text-lg font-semibold text-[#1e3a5f] mb-1">{tipoRegistro}</h3>
+          <p className="text-sm text-slate-500 mb-4">
+            Descreva o curso exatamente como consta no certificado. O texto abaixo é aplicado ao template da publicação.
+          </p>
+          <Label>Dados do curso</Label>
+          <Textarea
+            value={formData.texto_complemento}
+            onChange={(e) => handleChange('texto_complemento', e.target.value)}
+            className="mt-1.5"
+            rows={5}
+            placeholder="o Curso de Especialização em Gestão Pública, pela Universidade Federal de Mato Grosso do Sul, com carga horária de 420 horas, concluído em 12/06/2025"
+          />
+        </div>
+      );
+
     case 'Melhoria de Comportamento':
       return (
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">

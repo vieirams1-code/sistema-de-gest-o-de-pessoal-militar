@@ -260,6 +260,28 @@ export const RP_TIPOS_BASE = [
     destaque: true,
   },
 
+  // CURSOS (contam pontuação para promoção)
+  {
+    value: 'Curso de Extensão ou Especialização',
+    label: 'Curso de Extensão ou Especialização',
+    grupo: 'Cursos',
+    modulo: MODULO_EX_OFFICIO,
+    sexo: null,
+    descricao: 'Conclusão de curso profissional de extensão ou especialização.',
+    palavrasChave: ['curso', 'extensao', 'especializacao', 'capacitacao', 'aperfeicoamento'],
+    destaque: true,
+  },
+  {
+    value: 'Curso de Graduação ou Pós-Graduação',
+    label: 'Curso de Graduação ou Pós-Graduação',
+    grupo: 'Cursos',
+    modulo: MODULO_EX_OFFICIO,
+    sexo: null,
+    descricao: 'Conclusão de curso de graduação, especialização, mestrado ou doutorado.',
+    palavrasChave: ['curso', 'graduacao', 'pos graduacao', 'mestrado', 'doutorado', 'superior'],
+    destaque: true,
+  },
+
   // FUNÇÃO
   {
     value: 'Designação de Função',

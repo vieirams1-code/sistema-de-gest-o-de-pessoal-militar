@@ -1,0 +1,74 @@
+import React from 'react';
+import { formatarDataExtenso } from '@/utils/folhaAlteracaoPromocao/semestreFolhaAlteracao';
+
+function montarItens(folha) {
+  return [
+    { numero: 1, rotulo: 'COMPORTAMENTO', conteudo: [`“${folha.comportamento}”`], inline: true },
+    { numero: 2, rotulo: 'PUNIÇÕES DISCIPLINARES COMO SARGENTO BM', conteudo: folha.punicoes },
+    { numero: 3, rotulo: 'ELOGIOS POR AÇÃO BRAVURA OU AÇÃO MERITÓRIA', conteudo: folha.elogios },
+    { numero: 4, rotulo: 'CURSOS PROFISSIONAIS DE EXTENSÃO OU ESPECIALIZAÇÃO', conteudo: folha.cursosExtensao },
+    { numero: 5, rotulo: 'CURSOS DE GRADUAÇÃO E PÓS-GRADUAÇÃO', conteudo: folha.cursosGraduacao },
+  ];
+}
+
+function ItemFolha({ item }) {
+  const semRegistro = item.conteudo.length === 1 && item.conteudo[0] === 'NÃO HOUVE';
+
+  return (
+    <div className="fap-item">
+      <p className="fap-item-rotulo">
+        <span className="font-bold">{item.numero}. {item.rotulo}:</span>
+        {semRegistro && <span className="ml-1 font-bold">NÃO HOUVE</span>}
+        {item.inline && <span className="ml-1 font-bold">{item.conteudo[0]}</span>}
+      </p>
+      {!semRegistro && !item.inline && item.conteudo.map((texto, indice) => (
+        <p key={indice} className="fap-item-texto">{texto}</p>
+      ))}
+    </div>
+  );
+}
+
+export default function FolhaAlteracaoPromocaoDocumento({ folha, periodo, assinatura, className = '' }) {
+  if (!folha || !periodo) return null;
+
+  const itens = montarItens(folha);
+  const local = String(assinatura?.local || '').trim();
+  const dataAssinatura = formatarDataExtenso(assinatura?.data);
+  const nomeAssinante = String(assinatura?.nome || '').trim().toUpperCase();
+  const postoAssinante = String(assinatura?.posto || '').trim().toUpperCase();
+  const matriculaAssinante = String(assinatura?.matricula || '').trim();
+  const funcaoAssinante = String(assinatura?.funcao || '').trim();
+
+  return (
+    <article className={`fap-sheet bg-white font-serif text-[10.5pt] leading-[1.38] text-[#111827] ${className}`}>
+      <header className="text-center uppercase leading-[1.3]">
+        <p className="font-semibold">ESTADO DE MATO GROSSO DO SUL</p>
+        <p className="font-semibold">SECRETARIA DE ESTADO DE JUSTIÇA E SEGURANÇA PÚBLICA</p>
+        <p className="font-semibold">CORPO DE BOMBEIROS MILITAR</p>
+        {folha.unidade && <p>{folha.unidade}</p>}
+      </header>
+
+      <h1 className="mt-5 text-center text-[12pt] font-bold uppercase">
+        Folha de Alteração Fins Promoção - Praças
+      </h1>
+
+      <div className="mt-4 uppercase">
+        <p>REFERENTE: {periodo.referencia}</p>
+        <p>GRAD/NOME: {folha.identificacao}</p>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        {itens.map((item) => <ItemFolha key={item.numero} item={item} />)}
+      </div>
+
+      <footer className="mt-10 text-center leading-[1.5]">
+        <p>{[local, dataAssinatura].filter(Boolean).join(', ')}{dataAssinatura ? '.' : ''}</p>
+        {(nomeAssinante || postoAssinante) && (
+          <p className="mt-6 font-bold uppercase">{[nomeAssinante, postoAssinante].filter(Boolean).join(' – ')}</p>
+        )}
+        {matriculaAssinante && <p>Matrícula {matriculaAssinante}</p>}
+        {funcaoAssinante && <p>{funcaoAssinante}</p>}
+      </footer>
+    </article>
+  );
+}
