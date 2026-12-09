@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ArrowRight } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { registrarPrazoProcedimentoEscopado, obterCalendarioPrazos } from '@/services/procedimentosEscopadoClient';
 import { formatarData, TIPOS_PRAZO } from '@/components/procedimentos/procedimentoConfig';
@@ -39,6 +40,7 @@ export default function ProrrogarPrazoModal({ open, onOpenChange, procedimento, 
   }, [anoBase, diasLancados]);
 
   const novoPrazo = somarDias(base, dias, tipoPrazo, diasNaoUteis);
+  const totalProrrogacoes = Number(procedimento?.prorrogacoes_count || 0);
 
   const handleSalvar = async () => {
     if (!Number.isInteger(Number(dias)) || Number(dias) <= 0) {
@@ -66,13 +68,22 @@ export default function ProrrogarPrazoModal({ open, onOpenChange, procedimento, 
         </DialogHeader>
 
         <div className="space-y-3">
-          <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-            Prazo atual: <strong>{formatarData(base)}</strong> · {procedimento?.numero_procedimento || 'sem número'}
-          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label>Dias de prorrogação</Label>
-              <Input type="number" min="1" value={dias} onChange={(e) => setDias(e.target.value)} className="mt-1" />
+              <div className="mb-2 mt-1 flex flex-wrap gap-2">
+                {[15, 20, 30, 60].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setDias(preset)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${Number(dias) === preset ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
+                  >
+                    +{preset}d
+                  </button>
+                ))}
+              </div>
+              <Input type="number" min="1" value={dias} onChange={(e) => setDias(e.target.value)} />
             </div>
             <div>
               <Label>Contagem do prazo</Label>
@@ -89,8 +100,22 @@ export default function ProrrogarPrazoModal({ open, onOpenChange, procedimento, 
             <Label>Motivo / fundamento</Label>
             <Textarea rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} className="mt-1" placeholder="Ex.: complexidade da instrução, diligências pendentes..." />
           </div>
-          <p className="text-sm text-slate-700">
-            Novo prazo final: <strong>{formatarData(novoPrazo)}</strong>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div>
+              <span className="text-[11px] font-semibold uppercase text-slate-400">De</span>
+              <p className="text-sm font-bold text-slate-700">{formatarData(base)}</p>
+            </div>
+            <div className="flex flex-col items-center">
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-700">+{dias || 0} dias</span>
+              <ArrowRight className="mt-1 h-4 w-4 text-slate-400" />
+            </div>
+            <div className="text-right">
+              <span className="text-[11px] font-semibold uppercase text-emerald-600">Novo prazo final</span>
+              <p className="text-base font-extrabold text-emerald-700">{formatarData(novoPrazo)}</p>
+            </div>
+          </div>
+          <p className="text-xs text-slate-500">
+            Esta será a {totalProrrogacoes + 1}ª prorrogação · {procedimento?.numero_procedimento || 'sem número'}.
           </p>
         </div>
 

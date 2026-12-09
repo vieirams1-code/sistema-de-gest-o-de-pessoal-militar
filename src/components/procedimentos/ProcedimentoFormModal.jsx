@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/components/ui/use-toast';
+import { UserCheck, Users } from 'lucide-react';
 import MilitarSelector from '@/components/atestado/MilitarSelector';
 import EnvolvidosEditor from '@/components/procedimentos/EnvolvidosEditor';
 import { criarProcedimentoEscopado, atualizarProcedimentoEscopado, obterCalendarioPrazos } from '@/services/procedimentosEscopadoClient';
@@ -42,6 +43,7 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
   const [form, setForm] = useState(FORM_INICIAL);
   const [envolvidosForm, setEnvolvidosForm] = useState([]);
   const [salvando, setSalvando] = useState(false);
+  const temProrrogacoes = Number(procedimento?.prorrogacoes_count || 0) > 0;
 
   const anoBase = Number(String(form.data_instauracao || '').slice(0, 4)) || new Date().getFullYear();
   const { data: diasLancados = [] } = useQuery({
@@ -147,8 +149,15 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <Label>Prazo (dias)</Label>
-              <Input type="number" min="0" value={form.prazo_inicial_dias} onChange={(e) => alterar('prazo_inicial_dias', e.target.value)} className="mt-1" />
+              <Label>Prazo inicial (dias)</Label>
+              <Input
+                type="number"
+                min="0"
+                disabled={temProrrogacoes}
+                value={form.prazo_inicial_dias}
+                onChange={(e) => alterar('prazo_inicial_dias', e.target.value)}
+                className="mt-1 disabled:bg-slate-100 disabled:text-slate-500"
+              />
             </div>
             <div>
               <Label>Contagem do prazo</Label>
@@ -161,9 +170,21 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
             </div>
             <div>
               <Label>Prazo final</Label>
-              <Input type="date" value={form.prazo_final || ''} onChange={(e) => alterar('prazo_final', e.target.value)} className="mt-1" />
+              <Input
+                type="date"
+                disabled={temProrrogacoes}
+                value={form.prazo_final || ''}
+                onChange={(e) => alterar('prazo_final', e.target.value)}
+                className="mt-1 disabled:bg-slate-100 disabled:text-slate-500"
+              />
             </div>
           </div>
+
+          {temProrrogacoes && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              Este procedimento já possui {procedimento?.prorrogacoes_count} prorrogação(ões) registrada(s). O prazo inicial e o prazo final ficam bloqueados para preservar o histórico — use <strong>Prorrogar prazo</strong> na ficha para estender a data final.
+            </p>
+          )}
 
           {form.tipo_prazo === 'uteis' && (
             <p className="text-xs text-slate-500">
@@ -182,21 +203,32 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 p-3">
-            <MilitarSelector
-              value={form.encarregado_id}
-              onChange={(_, valor) => alterar('encarregado_id', valor || '')}
-              onMilitarSelect={(militar) => {
-                setForm((prev) => ({
-                  ...prev,
-                  encarregado_id: militar?.id || '',
-                  encarregado_nome: militar?.nome_completo || militar?.nome_guerra || '',
-                  encarregado_posto: militar?.posto_graduacao || '',
-                  encarregado_quadro: militar?.quadro || '',
-                  encarregado_matricula: militar?.matricula || '',
-                }));
-              }}
-            />
+          <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+            <div className="mb-3 flex items-start gap-2">
+              <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-blue-900">
+                  Encarregado da apuração (quem conduz)
+                </p>
+                <p className="text-xs text-blue-700">Militar responsável por conduzir o procedimento.</p>
+              </div>
+            </div>
+            <div className="rounded-lg bg-white p-1">
+              <MilitarSelector
+                value={form.encarregado_id}
+                onChange={(_, valor) => alterar('encarregado_id', valor || '')}
+                onMilitarSelect={(militar) => {
+                  setForm((prev) => ({
+                    ...prev,
+                    encarregado_id: militar?.id || '',
+                    encarregado_nome: militar?.nome_completo || militar?.nome_guerra || '',
+                    encarregado_posto: militar?.posto_graduacao || '',
+                    encarregado_quadro: militar?.quadro || '',
+                    encarregado_matricula: militar?.matricula || '',
+                  }));
+                }}
+              />
+            </div>
           </div>
 
           <div>
@@ -205,7 +237,15 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
           </div>
 
           <div>
-            <Label className="mb-2 block">Envolvidos</Label>
+            <div className="mb-2 flex items-start gap-2">
+              <Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+              <div>
+                <Label className="block">Envolvidos no fato ({envolvidosForm.length})</Label>
+                <p className="text-xs text-slate-500">
+                  Investigados, testemunhas e demais participantes — separados do encarregado.
+                </p>
+              </div>
+            </div>
             <EnvolvidosEditor envolvidos={envolvidosForm} onChange={setEnvolvidosForm} />
           </div>
 
