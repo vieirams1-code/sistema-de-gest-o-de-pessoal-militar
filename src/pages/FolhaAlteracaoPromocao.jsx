@@ -7,8 +7,8 @@ import { useCurrentUser } from '@/components/auth/useCurrentUser';
 import { carregarDadosFolhaAlteracao } from '@/services/folhaAlteracaoPromocaoService';
 import { resolverSemestrePadrao } from '@/utils/folhaAlteracaoPromocao/semestreFolhaAlteracao';
 import FolhaAlteracaoPromocaoDocumento from '@/components/folha-alteracao-promocao/FolhaAlteracaoPromocaoDocumento';
-import FolhaAlteracaoPromocaoPrintStyles from '@/components/folha-alteracao-promocao/FolhaAlteracaoPromocaoPrintStyles';
-import ImpressaoFolhaAlteracao from '@/components/folha-alteracao-promocao/ImpressaoFolhaAlteracao';
+import { imprimirFolhasAlteracao } from '@/services/folhaAlteracaoPromocaoImpressaoService';
+import { useToast } from '@/components/ui/use-toast';
 import ConfiguracaoAssinaturaFolhaModal from '@/components/folha-alteracao-promocao/ConfiguracaoAssinaturaFolhaModal';
 import FiltrosFolhaAlteracao from '@/components/folha-alteracao-promocao/FiltrosFolhaAlteracao';
 import ListaFolhasAlteracao from '@/components/folha-alteracao-promocao/ListaFolhasAlteracao';
@@ -48,6 +48,7 @@ function carregarAssinatura(chave) {
 
 export default function FolhaAlteracaoPromocao() {
   const { user } = useCurrentUser();
+  const { toast } = useToast();
   const [semestre, setSemestre] = useState(padrao.semestre);
   const [ano, setAno] = useState(padrao.ano);
   const [modo, setModo] = useState('todos');
@@ -56,7 +57,6 @@ export default function FolhaAlteracaoPromocao() {
   const [buscaMilitar, setBuscaMilitar] = useState('');
   const [selecionados, setSelecionados] = useState([]);
   const [folhaPreview, setFolhaPreview] = useState(null);
-  const [folhasImpressao, setFolhasImpressao] = useState([]);
   const [modalAssinatura, setModalAssinatura] = useState(false);
 
   const chaveAssinatura = chaveArmazenamento(user);
@@ -93,8 +93,6 @@ export default function FolhaAlteracaoPromocao() {
     setSelecionados(folhasFiltradas.map((folha) => folha.id));
   }, [data, modo, militarId, unidadesSelecionadas]);
 
-  const finalizarImpressao = () => setFolhasImpressao([]);
-
   const alternarUnidade = (unidade) => {
     setUnidadesSelecionadas((prev) => (
       prev.includes(unidade) ? prev.filter((item) => item !== unidade) : [...prev, unidade]
@@ -119,17 +117,23 @@ export default function FolhaAlteracaoPromocao() {
   };
 
   const imprimir = (lista) => {
-    if (!lista.length) return;
+    if (!lista.length || !periodo) return;
+    const abriu = imprimirFolhasAlteracao({ folhas: lista, periodo, assinatura });
+    if (!abriu) {
+      toast({
+        variant: 'destructive',
+        title: 'A janela de impressão foi bloqueada',
+        description: 'Permita a abertura de pop-ups para este site e clique em imprimir novamente.',
+      });
+      return;
+    }
     setFolhaPreview(null);
-    setFolhasImpressao(lista);
   };
 
   const imprimirSelecionados = () => imprimir(folhasFiltradas.filter((folha) => selecionados.includes(folha.id)));
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 lg:p-6">
-      <FolhaAlteracaoPromocaoPrintStyles />
-
       <div className="mx-auto w-full max-w-6xl space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -240,16 +244,7 @@ export default function FolhaAlteracaoPromocao() {
         onSalvar={salvarAssinatura}
       />
 
-      <ImpressaoFolhaAlteracao folhas={folhasImpressao} onFinalizar={finalizarImpressao}>
-        {folhasImpressao.map((folha) => (
-          <FolhaAlteracaoPromocaoDocumento
-            key={folha.id}
-            folha={folha}
-            periodo={periodo}
-            assinatura={assinatura}
-          />
-        ))}
-      </ImpressaoFolhaAlteracao>
+
     </div>
   );
 }
