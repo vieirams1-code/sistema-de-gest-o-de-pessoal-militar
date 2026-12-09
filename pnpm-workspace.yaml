@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - '@base44/sdk@0.8.65'
