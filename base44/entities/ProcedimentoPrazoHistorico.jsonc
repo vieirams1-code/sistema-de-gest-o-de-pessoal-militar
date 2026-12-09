@@ -26,6 +26,18 @@
       "type": "number",
       "default": 0
     },
+    "tipo_prazo": {
+      "type": "string",
+      "enum": [
+        "corridos",
+        "uteis"
+      ],
+      "enumColors": [
+        "gray",
+        "blue"
+      ],
+      "default": "corridos"
+    },
     "data_inicio": {
       "type": "string",
       "format": "date",

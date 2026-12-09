@@ -131,8 +131,6 @@ const menuGroups = [
             icon: Archive,
             actionKey: 'visualizar_acervo_historico',
           },
-          { name: 'Controle de Processos', page: 'ControleProcessos', icon: FolderKanban, moduleKey: 'acesso_controle_processos', actionKey: 'perm_visualizar_controle_processos' },
-          { name: 'Procedimentos', page: 'Procedimentos', icon: Gavel, moduleKey: 'acesso_controle_processos', actionKey: 'perm_visualizar_controle_processos' },
         ],
       },
       {
@@ -188,6 +186,19 @@ const menuGroups = [
         items: [
           { name: 'Quadros', page: 'QuadroOperacional', icon: FolderKanban, moduleKey: 'quadro_operacional', actionKey: 'visualizar_quadro_operacional' },
           { name: 'Tarefas', page: 'AgendaAcoesOperacionais', icon: CalendarClock, moduleKey: 'quadro_operacional', actionKey: 'visualizar_quadro_operacional' },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'PROCEDIMENTOS',
+    sections: [
+      {
+        title: 'Administrativos',
+        icon: Gavel,
+        description: 'PAD, inquéritos, sindicâncias e prazos',
+        items: [
+          { name: 'Painel de Procedimentos', page: 'Procedimentos', icon: Gavel, moduleKey: 'acesso_controle_processos', actionKey: 'perm_visualizar_controle_processos' },
         ],
       },
     ],
@@ -468,7 +479,7 @@ export default function Layout({ children, currentPageName }) {
       .filter((item) => !item.children || item.children.length > 0);
   };
 
-  const menuGroupOrder = ['GERAL', 'GESTÃO MILITAR', 'FERRAMENTAS', 'SISTEMA', 'CAMPANHAS', 'PRODUÇÃO'];
+  const menuGroupOrder = ['GERAL', 'GESTÃO MILITAR', 'PROCEDIMENTOS', 'FERRAMENTAS', 'SISTEMA', 'CAMPANHAS', 'PRODUÇÃO'];
   const visibleMenuGroups = menuGroups
     .map((group) => ({
       ...group,

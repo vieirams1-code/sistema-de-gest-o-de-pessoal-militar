@@ -46,6 +46,19 @@
       "type": "number",
       "default": 60
     },
+    "tipo_prazo": {
+      "type": "string",
+      "enum": [
+        "corridos",
+        "uteis"
+      ],
+      "enumColors": [
+        "gray",
+        "blue"
+      ],
+      "default": "corridos",
+      "description": "Contagem do prazo: dias corridos ou dias \u00fateis (s\u00e1bados, domingos, feriados nacionais/MS e pontos facultativos n\u00e3o s\u00e3o contados)."
+    },
     "prazo_final": {
       "type": "string",
       "format": "date",

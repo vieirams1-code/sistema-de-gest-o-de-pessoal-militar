@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Gavel, Plus } from 'lucide-react';
+import { CalendarOff, Gavel, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCurrentUser } from '@/components/auth/useCurrentUser';
 import { listarProcedimentosEscopado } from '@/services/procedimentosEscopadoClient';
 import ProcedimentoResumoCards from '@/components/procedimentos/ProcedimentoResumoCards';
 import ProcedimentoFiltros from '@/components/procedimentos/ProcedimentoFiltros';
-import ProcedimentoLinha from '@/components/procedimentos/ProcedimentoLinha';
+import ProcedimentoCard from '@/components/procedimentos/ProcedimentoCard';
 import { TIPOS_RP_PROCEDIMENTO } from '@/components/procedimentos/procedimentoPublicacao';
 import ProcedimentoPublicacaoModal from '@/components/procedimentos/ProcedimentoPublicacaoModal';
 import ProcedimentoFormModal from '@/components/procedimentos/ProcedimentoFormModal';
@@ -23,8 +23,10 @@ export default function Procedimentos() {
   const queryClient = useQueryClient();
   const { canAccessAction } = useCurrentUser();
   const podeCriar = canAccessAction('perm_criar_processo_controle');
+  const podeConfigurarPrazos = canAccessAction('gerir_configuracoes');
 
   const [filtros, setFiltros] = useState(FILTROS_INICIAIS);
+  const [resumoAtivo, setResumoAtivo] = useState('');
   const [formModal, setFormModal] = useState({ open: false, procedimento: null, envolvidos: [] });
   const [searchParams, setSearchParams] = useSearchParams();
   const detalheId = searchParams.get('procedimento_id');
@@ -105,126 +107,155 @@ export default function Procedimentos() {
 
   const abrirNovo = () => setFormModal({ open: true, procedimento: null, envolvidos: [] });
 
+  const aplicarFiltros = (proximos) => {
+    setResumoAtivo('');
+    setFiltros(proximos);
+  };
+
+  const selecionarResumo = (chave) => {
+    if (resumoAtivo === chave) {
+      setResumoAtivo('');
+      setFiltros(FILTROS_INICIAIS);
+      return;
+    }
+    setResumoAtivo(chave);
+    if (chave === 'vencidos') setFiltros({ ...FILTROS_INICIAIS, situacao: 'vencido' });
+    else if (chave === 'vencendo') setFiltros({ ...FILTROS_INICIAIS, situacao: 'vencendo' });
+    else if (chave === 'solucionados') setFiltros({ ...FILTROS_INICIAIS, status: 'Solucionado' });
+    else setFiltros(FILTROS_INICIAIS);
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+    <div className="min-h-screen bg-slate-50">
       <div className="mx-auto max-w-7xl space-y-6 px-4 py-8">
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
-            <h1 className="text-3xl font-bold text-[#1e3a5f]">Procedimentos Administrativos</h1>
-            <p className="text-slate-500">Cadastro, controle de prazos e publicações dos procedimentos.</p>
+        <section className="overflow-hidden rounded-2xl bg-gradient-to-r from-[#173764] to-[#2a5590] p-6 text-white shadow-lg">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-4">
+              <span className="rounded-2xl bg-white/10 p-3 ring-1 ring-white/20">
+                <Gavel className="h-7 w-7 text-blue-100" />
+              </span>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-blue-200">
+                  Gestão administrativa
+                </p>
+                <h1 className="text-2xl font-bold">Procedimentos Administrativos</h1>
+                <p className="mt-1 max-w-2xl text-sm text-blue-100">
+                  Cadastro, controle de prazos em dias corridos ou úteis e publicações dos atos no RP.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {podeConfigurarPrazos && (
+                <Button asChild variant="outline" className="border-white/30 bg-white/10 text-white hover:bg-white/20 hover:text-white">
+                  <Link to="/Configuracoes?tab=dias-nao-uteis">
+                    <CalendarOff className="mr-1.5 h-4 w-4" /> Dias não úteis
+                  </Link>
+                </Button>
+              )}
+              {podeCriar && (
+                <Button className="bg-white text-[#173764] hover:bg-blue-50" onClick={abrirNovo}>
+                  <Plus className="mr-1.5 h-4 w-4" /> Novo procedimento
+                </Button>
+              )}
+            </div>
           </div>
-          {podeCriar && (
-            <Button className="self-start bg-[#1e3a5f] text-white hover:bg-[#2d4a6f]" onClick={abrirNovo}>
-              <Plus className="mr-2 h-5 w-5" /> Novo procedimento
-            </Button>
-          )}
-        </div>
+        </section>
 
-      <ProcedimentoResumoCards resumo={resumo} />
+        <ProcedimentoResumoCards resumo={resumo} ativo={resumoAtivo} onSelecionar={selecionarResumo} />
 
-      <ProcedimentoFiltros
-        filtros={filtros}
-        onChange={setFiltros}
-        encarregados={encarregados}
-        investigados={investigados}
-      />
+        <ProcedimentoFiltros
+          filtros={filtros}
+          onChange={aplicarFiltros}
+          encarregados={encarregados}
+          investigados={investigados}
+        />
 
-      {isLoading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-          Carregando procedimentos...
-        </div>
-      ) : isError ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center" role="alert">
-          <p className="text-sm text-slate-700">Não foi possível carregar os procedimentos.</p>
-          <Button variant="outline" className="mt-3" onClick={() => refetch()}>Tentar novamente</Button>
-        </div>
-      ) : filtrados.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <Gavel className="mx-auto h-8 w-8 text-slate-300" />
-          <p className="mt-2 text-sm font-medium text-slate-700">
-            {procedimentos.length === 0 ? 'Nenhum procedimento cadastrado.' : 'Nenhum procedimento encontrado com esses filtros.'}
-          </p>
-          {procedimentos.length === 0 && podeCriar && (
-            <Button variant="outline" className="mt-3" onClick={abrirNovo}>
-              <Plus className="mr-1 h-4 w-4" /> Cadastrar o primeiro procedimento
-            </Button>
-          )}
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-100 bg-white shadow-sm">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50 text-left text-slate-600">
-                {['Procedimento', 'Encarregado', 'Investigado', 'Prazo final', 'Situação'].map((label) => (
-                  <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
-                ))}
-                <th scope="col" className="px-4 py-3 text-right font-semibold">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtrados.map((procedimento) => (
-                <ProcedimentoLinha
-                  key={procedimento.id}
-                  procedimento={procedimento}
-                  envolvidos={envolvidosPorProcedimento.get(procedimento.id) || []}
-                  onOpen={() => abrirDetalhe(procedimento.id)}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+        {isLoading ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="h-52 animate-pulse rounded-xl border border-slate-200 bg-white" />
+            ))}
+          </div>
+        ) : isError ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center" role="alert">
+            <p className="text-sm text-slate-700">Não foi possível carregar os procedimentos.</p>
+            <Button variant="outline" className="mt-3" onClick={() => refetch()}>Tentar novamente</Button>
+          </div>
+        ) : filtrados.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <Gavel className="mx-auto h-8 w-8 text-slate-300" />
+            <p className="mt-2 text-sm font-medium text-slate-700">
+              {procedimentos.length === 0 ? 'Nenhum procedimento cadastrado.' : 'Nenhum procedimento encontrado com esses filtros.'}
+            </p>
+            {procedimentos.length === 0 && podeCriar && (
+              <Button variant="outline" className="mt-3" onClick={abrirNovo}>
+                <Plus className="mr-1 h-4 w-4" /> Cadastrar o primeiro procedimento
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filtrados.map((procedimento) => (
+              <ProcedimentoCard
+                key={procedimento.id}
+                procedimento={procedimento}
+                envolvidos={envolvidosPorProcedimento.get(procedimento.id) || []}
+                onOpen={() => abrirDetalhe(procedimento.id)}
+              />
+            ))}
+          </div>
+        )}
 
-      <ProcedimentoFormModal
-        open={formModal.open}
-        onOpenChange={(open) => setFormModal((prev) => ({ ...prev, open }))}
-        procedimento={formModal.procedimento}
-        envolvidos={formModal.envolvidos}
-        onSaved={invalidar}
-      />
+        <ProcedimentoFormModal
+          open={formModal.open}
+          onOpenChange={(open) => setFormModal((prev) => ({ ...prev, open }))}
+          procedimento={formModal.procedimento}
+          envolvidos={formModal.envolvidos}
+          onSaved={invalidar}
+        />
 
-      <ProcedimentoDetalheModal
-        open={Boolean(detalheId)}
-        onOpenChange={(open) => { if (!open) abrirDetalhe(null); }}
-        procedimentoId={detalheId}
-        onEdit={(procedimento, listaEnvolvidos) => {
-          abrirDetalhe(null);
-          setFormModal({ open: true, procedimento, envolvidos: listaEnvolvidos || [] });
-        }}
-        onPublicar={abrirPublicacao}
-        onProrrogar={(procedimento, gerarPublicacao = false) => setProrrogar({ open: true, procedimento, gerarPublicacao })}
-        onChanged={invalidar}
-      />
+        <ProcedimentoDetalheModal
+          open={Boolean(detalheId)}
+          onOpenChange={(open) => { if (!open) abrirDetalhe(null); }}
+          procedimentoId={detalheId}
+          onEdit={(procedimento, listaEnvolvidos) => {
+            abrirDetalhe(null);
+            setFormModal({ open: true, procedimento, envolvidos: listaEnvolvidos || [] });
+          }}
+          onPublicar={abrirPublicacao}
+          onProrrogar={(procedimento, gerarPublicacao = false) => setProrrogar({ open: true, procedimento, gerarPublicacao })}
+          onChanged={invalidar}
+        />
 
-      <ProrrogarPrazoModal
-        open={prorrogar.open}
-        onOpenChange={(open) => setProrrogar((prev) => ({ ...prev, open }))}
-        procedimento={prorrogar.procedimento}
-        gerarPublicacao={prorrogar.gerarPublicacao}
-        onSaved={(prazo) => {
-          invalidar();
-          if (prorrogar.gerarPublicacao && prazo?.id) {
-            abrirPublicacao(prorrogar.procedimento, TIPOS_RP_PROCEDIMENTO.prorrogacao, prazo);
-          }
-        }}
-      />
-
-      {publicacao && (
-        <ProcedimentoPublicacaoModal
-          {...publicacao}
-          onClose={() => setPublicacao(null)}
-          onSaved={async () => {
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: ['procedimento-administrativo', publicacao.procedimento.id] }),
-              queryClient.invalidateQueries({ queryKey: ['publicacoes-ex-officio'] }),
-              queryClient.invalidateQueries({ queryKey: ['publicacoes-lista'] }),
-              queryClient.invalidateQueries({ queryKey: ['registro-rp-lista'] }),
-              queryClient.invalidateQueries({ queryKey: ['registros-militar-registros'] }),
-            ]);
-            setPublicacao(null);
+        <ProrrogarPrazoModal
+          open={prorrogar.open}
+          onOpenChange={(open) => setProrrogar((prev) => ({ ...prev, open }))}
+          procedimento={prorrogar.procedimento}
+          gerarPublicacao={prorrogar.gerarPublicacao}
+          onSaved={(prazo) => {
+            invalidar();
+            if (prorrogar.gerarPublicacao && prazo?.id) {
+              abrirPublicacao(prorrogar.procedimento, TIPOS_RP_PROCEDIMENTO.prorrogacao, prazo);
+            }
           }}
         />
-      )}
+
+        {publicacao && (
+          <ProcedimentoPublicacaoModal
+            {...publicacao}
+            onClose={() => setPublicacao(null)}
+            onSaved={async () => {
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ['procedimento-administrativo', publicacao.procedimento.id] }),
+                queryClient.invalidateQueries({ queryKey: ['publicacoes-ex-officio'] }),
+                queryClient.invalidateQueries({ queryKey: ['publicacoes-lista'] }),
+                queryClient.invalidateQueries({ queryKey: ['registro-rp-lista'] }),
+                queryClient.invalidateQueries({ queryKey: ['registros-militar-registros'] }),
+              ]);
+              setPublicacao(null);
+            }}
+          />
+        )}
       </div>
     </div>
   );

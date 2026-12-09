@@ -1,4 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import {
+  somarDias,
+  montarCalendario,
+  carregarDiasLancados,
+} from '../../shared/prazos/diasNaoUteis.ts';
 
 // =====================================================================
 // procedimentosEscopado — backend do módulo Procedimentos Administrativos
@@ -9,8 +14,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 //   - ProcedimentoPrazoHistorico
 //
 // As entidades têm RLS fechada: todo acesso passa por aqui, após validar
-// autenticação e permissão funcional (módulo Controle de Processos e
-// Procedimentos). As operações usam asServiceRole somente depois disso.
+// autenticação e permissão funcional (módulo de Procedimentos
+// Administrativos). As operações usam asServiceRole somente depois disso.
 //
 // Ações:
 //   listar          → procedimentos + envolvidos
@@ -23,7 +28,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 
 const CAMPOS_PROCEDIMENTO = [
   'tipo_procedimento', 'numero_procedimento', 'numero_portaria', 'data_portaria',
-  'data_instauracao', 'prazo_inicial_dias', 'prazo_final', 'autoridade_instauradora',
+  'data_instauracao', 'prazo_inicial_dias', 'tipo_prazo', 'prazo_final', 'autoridade_instauradora',
   'encarregado_id', 'encarregado_nome', 'encarregado_posto', 'encarregado_quadro',
   'encarregado_matricula', 'unidade', 'objeto', 'sigiloso', 'prioridade_risco',
   'status', 'data_solucao', 'resultado_solucao', 'observacoes',
@@ -38,13 +43,19 @@ const TIPOS_DE_PUBLICACAO = [TIPO_INSTAURACAO, TIPO_DESIGNACAO, TIPO_PRORROGACAO
 
 const hojeIso = () => new Date().toISOString().slice(0, 10);
 
-function addDias(base, dias) {
-  const valor = String(base || '').slice(0, 10);
-  if (!valor) return '';
-  const data = new Date(`${valor}T00:00:00Z`);
-  if (Number.isNaN(data.getTime())) return '';
-  data.setUTCDate(data.getUTCDate() + Number(dias || 0));
-  return data.toISOString().slice(0, 10);
+const normalizarTipoPrazo = (valor: any) => (String(valor || '') === 'uteis' ? 'uteis' : 'corridos');
+
+/**
+ * Reúne feriados nacionais, de MS, móveis e os pontos facultativos
+ * lançados em Configurações para os anos envolvidos no cálculo.
+ */
+async function calendarioDoPrazo(base44: any, base: string) {
+  const anoBase = Number(String(base || '').slice(0, 4)) || new Date().getUTCFullYear();
+  const anos = [anoBase, anoBase + 1, anoBase + 2];
+  const lancados = await carregarDiasLancados(base44, anos);
+  const datas = new Set<string>();
+  anos.forEach((ano) => montarCalendario(ano, lancados).forEach((data) => datas.add(data)));
+  return datas;
 }
 
 function limparProcedimento(data = {}) {
@@ -127,6 +138,14 @@ Deno.serve(async (req) => {
         return Response.json({ ok: true, procedimento, envolvidos: envolvidos || [], prazos: prazos || [], publicacoes });
       }
 
+      case 'calendario': {
+        const anos = Array.isArray(data.anos)
+          ? data.anos.map((ano: any) => Number(ano)).filter((ano: number) => Number.isFinite(ano))
+          : [new Date().getUTCFullYear()];
+        const datas = await carregarDiasLancados(base44, anos.length ? anos : [new Date().getUTCFullYear()]);
+        return Response.json({ ok: true, datas });
+      }
+
       case 'validarAcessoPublicacao': {
         if (!id) return Response.json({ error: 'Informe o procedimento.' }, { status: 400 });
         const procedimento = await Procedimentos.get(id).catch((error) => {
@@ -183,8 +202,11 @@ Deno.serve(async (req) => {
           return Response.json({ error: 'Informe o tipo do procedimento.' }, { status: 400 });
         }
         const dias = Number(limpo.prazo_inicial_dias || 0);
+        const tipoPrazo = normalizarTipoPrazo(limpo.tipo_prazo);
+        limpo.tipo_prazo = tipoPrazo;
         if (!limpo.prazo_final && limpo.data_instauracao && dias > 0) {
-          limpo.prazo_final = addDias(limpo.data_instauracao, dias);
+          const naoUteis = await calendarioDoPrazo(base44, limpo.data_instauracao);
+          limpo.prazo_final = somarDias(limpo.data_instauracao, dias, tipoPrazo, naoUteis);
         }
         if (!limpo.status) limpo.status = 'Instaurado';
 
@@ -204,6 +226,7 @@ Deno.serve(async (req) => {
             procedimento_id: procedimento.id,
             tipo: 'Instauração',
             dias,
+            tipo_prazo: tipoPrazo,
             data_inicio: limpo.data_instauracao,
             data_fim: limpo.prazo_final,
             motivo: 'Prazo inicial de instauração',
@@ -255,12 +278,15 @@ Deno.serve(async (req) => {
         if (!base) {
           return Response.json({ error: 'Procedimento sem prazo base para prorrogar.' }, { status: 400 });
         }
-        const novaDataFinal = addDias(base, dias);
+        const tipoPrazo = normalizarTipoPrazo(data.tipo_prazo || atual.tipo_prazo);
+        const naoUteis = await calendarioDoPrazo(base44, base);
+        const novaDataFinal = somarDias(base, dias, tipoPrazo, naoUteis);
 
         const prazo = await Prazos.create({
           procedimento_id: id,
           tipo: 'Prorrogação',
           dias,
+          tipo_prazo: tipoPrazo,
           data_inicio: base,
           data_fim: novaDataFinal,
           motivo: String(data.motivo || ''),

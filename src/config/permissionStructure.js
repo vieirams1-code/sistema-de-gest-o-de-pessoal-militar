@@ -240,7 +240,7 @@ export const permissionStructure = [
       },
       {
         key: 'acesso_controle_processos',
-        label: 'Controle de Processos e Procedimentos',
+        label: 'Procedimentos Administrativos',
         actions: [
           { key: 'perm_visualizar_controle_processos', label: 'Visualizar Controle de Processos' },
           { key: 'perm_criar_processo_controle', label: 'Criar Processo de Controle' },

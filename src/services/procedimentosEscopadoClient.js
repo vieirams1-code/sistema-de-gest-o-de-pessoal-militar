@@ -40,6 +40,11 @@ export async function obterProcedimentoEscopado(id) {
   };
 }
 
+export async function obterCalendarioPrazos(anos = []) {
+  const resp = await invocar({ action: 'calendario', data: { anos } });
+  return resp?.datas || [];
+}
+
 export async function criarProcedimentoEscopado(data) {
   const resp = await invocar({ action: 'criar', data });
   return resp?.procedimento || null;

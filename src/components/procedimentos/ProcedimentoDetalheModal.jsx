@@ -11,7 +11,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useCurrentUser } from '@/components/auth/useCurrentUser';
 import { obterProcedimentoEscopado, excluirProcedimentoEscopado } from '@/services/procedimentosEscopadoClient';
 import {
-  classeStatus, classePrazo, classificarPrazo, formatarData,
+  classeStatus, classePrazo, classificarPrazo, formatarData, rotuloTipoPrazo,
 } from '@/components/procedimentos/procedimentoConfig';
 
 const CLASSES_STATUS_PUBLICACAO = {
@@ -111,6 +111,7 @@ export default function ProcedimentoDetalheModal({ open, onOpenChange, procedime
               <Campo label="Data da portaria" valor={formatarData(procedimento.data_portaria)} />
               <Campo label="Instauração" valor={formatarData(procedimento.data_instauracao)} />
               <Campo label="Prazo final" valor={formatarData(procedimento.prazo_final)} />
+              <Campo label="Contagem" valor={rotuloTipoPrazo(procedimento.tipo_prazo)} />
               <Campo label="Prorrogações" valor={String(procedimento.prorrogacoes_count || 0)} />
               <Campo label="Prioridade" valor={procedimento.prioridade_risco} />
               <Campo label="Autoridade instauradora" valor={procedimento.autoridade_instauradora} />
@@ -158,7 +159,7 @@ export default function ProcedimentoDetalheModal({ open, onOpenChange, procedime
                       <CalendarClock className="mt-0.5 h-4 w-4 text-slate-400" />
                       <div className="min-w-0">
                         <p className="text-sm text-slate-800">
-                          {p.tipo} · {p.dias || 0} dias · até {formatarData(p.data_fim)}
+                          {p.tipo} · {p.dias || 0} {p.tipo_prazo === 'uteis' ? 'dias úteis' : 'dias'} · até {formatarData(p.data_fim)}
                         </p>
                         {p.motivo && <p className="text-xs text-slate-500">{p.motivo}</p>}
                         {p.tipo === 'Prorrogação' && !temPublicacao(TIPOS_RP_PROCEDIMENTO.prorrogacao, p.id) && (

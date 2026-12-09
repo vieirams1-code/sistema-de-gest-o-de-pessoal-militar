@@ -31,6 +31,15 @@ export const PRIORIDADES = ['Baixa', 'Média', 'Alta'];
 
 export const STATUS_ENCERRADOS = ['Solucionado', 'Arquivado', 'Cancelado'];
 
+export const TIPOS_PRAZO = [
+  { value: 'corridos', label: 'Dias corridos' },
+  { value: 'uteis', label: 'Dias úteis' },
+];
+
+export function rotuloTipoPrazo(tipoPrazo) {
+  return tipoPrazo === 'uteis' ? 'Dias úteis' : 'Dias corridos';
+}
+
 export const SITUACOES_PRAZO = [
   { value: 'vencido', label: 'Prazo vencido' },
   { value: 'vencendo', label: 'Vencendo (15 dias)' },

@@ -1,36 +1,44 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/components/ui/use-toast';
-import { registrarPrazoProcedimentoEscopado } from '@/services/procedimentosEscopadoClient';
-import { formatarData } from '@/components/procedimentos/procedimentoConfig';
-
-function addDias(base, dias) {
-  const texto = String(base || '').slice(0, 10);
-  if (!texto) return '';
-  const data = new Date(`${texto}T00:00:00Z`);
-  if (Number.isNaN(data.getTime())) return '';
-  data.setUTCDate(data.getUTCDate() + Number(dias || 0));
-  return data.toISOString().slice(0, 10);
-}
+import { registrarPrazoProcedimentoEscopado, obterCalendarioPrazos } from '@/services/procedimentosEscopadoClient';
+import { formatarData, TIPOS_PRAZO } from '@/components/procedimentos/procedimentoConfig';
+import { montarCalendario, somarDias } from '@/utils/prazos/diasNaoUteis';
 
 export default function ProrrogarPrazoModal({ open, onOpenChange, procedimento, gerarPublicacao, onSaved }) {
   const { toast } = useToast();
   const [dias, setDias] = useState(30);
+  const [tipoPrazo, setTipoPrazo] = useState('corridos');
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setDias(30);
+    setTipoPrazo(procedimento?.tipo_prazo === 'uteis' ? 'uteis' : 'corridos');
     setMotivo('');
   }, [open, procedimento?.id]);
 
   const base = procedimento?.prazo_final || procedimento?.data_instauracao || '';
-  const novoPrazo = addDias(base, dias);
+  const anoBase = Number(String(base || '').slice(0, 4)) || new Date().getFullYear();
+  const { data: diasLancados = [] } = useQuery({
+    queryKey: ['procedimentos-calendario', anoBase],
+    queryFn: () => obterCalendarioPrazos([anoBase, anoBase + 1]),
+    staleTime: 5 * 60 * 1000,
+    enabled: open,
+  });
+  const diasNaoUteis = useMemo(() => {
+    const datas = new Set();
+    [anoBase, anoBase + 1].forEach((ano) => montarCalendario(ano, diasLancados).forEach((dia) => datas.add(dia)));
+    return datas;
+  }, [anoBase, diasLancados]);
+
+  const novoPrazo = somarDias(base, dias, tipoPrazo, diasNaoUteis);
 
   const handleSalvar = async () => {
     if (!Number.isInteger(Number(dias)) || Number(dias) <= 0) {
@@ -39,7 +47,7 @@ export default function ProrrogarPrazoModal({ open, onOpenChange, procedimento, 
     }
     setSalvando(true);
     try {
-      const { prazo } = await registrarPrazoProcedimentoEscopado(procedimento.id, { dias: Number(dias), motivo });
+      const { prazo } = await registrarPrazoProcedimentoEscopado(procedimento.id, { dias: Number(dias), motivo, tipo_prazo: tipoPrazo });
       toast({ title: 'Prorrogação registrada.', description: `Novo prazo final: ${formatarData(novoPrazo)}` });
       onOpenChange(false);
       onSaved?.(prazo);
@@ -61,9 +69,21 @@ export default function ProrrogarPrazoModal({ open, onOpenChange, procedimento, 
           <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
             Prazo atual: <strong>{formatarData(base)}</strong> · {procedimento?.numero_procedimento || 'sem número'}
           </p>
-          <div>
-            <Label>Dias de prorrogação</Label>
-            <Input type="number" min="1" value={dias} onChange={(e) => setDias(e.target.value)} className="mt-1" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label>Dias de prorrogação</Label>
+              <Input type="number" min="1" value={dias} onChange={(e) => setDias(e.target.value)} className="mt-1" />
+            </div>
+            <div>
+              <Label>Contagem do prazo</Label>
+              <select
+                value={tipoPrazo}
+                onChange={(e) => setTipoPrazo(e.target.value)}
+                className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800"
+              >
+                {TIPOS_PRAZO.map((tipo) => <option key={tipo.value} value={tipo.value}>{tipo.label}</option>)}
+              </select>
+            </div>
           </div>
           <div>
             <Label>Motivo / fundamento</Label>

@@ -92,6 +92,30 @@ export default async function (req: Request): Promise<Response> {
     const pergunta = normalizar(corpo?.pergunta).slice(0, 600);
     if (!pergunta) return Response.json({ error: 'Informe a consulta desejada.' }, { status: 400 });
 
+    const arquivos = (Array.isArray(corpo?.arquivos) ? corpo.arquivos : [])
+      .map((item: any) => ({ file_uri: normalizar(item?.file_uri), file_name: normalizar(item?.file_name) }))
+      .filter((item: any) => item.file_uri)
+      .slice(0, 5);
+
+    // Leitura dos anexos: o modelo recebe a referência privada e devolve o conteúdo relevante.
+    let conteudoDocumentos = '';
+    if (arquivos.length) {
+      try {
+        conteudoDocumentos = normalizar(await base44.integrations.Core.InvokeLLM({
+          prompt: [
+            'Você é o Soldado Bombeiro "Chamas", assistente do SGP Militar (Corpo de Bombeiros Militar).',
+            'Analise os documentos anexados e extraia, de forma objetiva, os dados e trechos que respondem ao pedido do superior.',
+            'Não invente informação que não conste dos documentos.',
+            `Pedido do superior: "${pergunta}"`,
+            'Responda em texto corrido, em português do Brasil, com no máximo 400 palavras.',
+          ].join('\n'),
+          file_urls: arquivos.map((arquivo: any) => arquivo.file_uri),
+        })).slice(0, 6000);
+      } catch (erroDocumento: any) {
+        console.error('[assistenteMilitar] falha ao ler anexos', erroDocumento?.message);
+      }
+    }
+
     const historico = Array.isArray(corpo?.historico) ? corpo.historico.slice(-6) : [];
     const historicoTexto = historico
       .map((item: any) => `${item?.autor === 'usuario' ? 'Superior' : 'Assistente'}: ${normalizar(item?.texto).slice(0, 240)}`)
@@ -116,7 +140,9 @@ export default async function (req: Request): Promise<Response> {
         '7. "férias em curso" = conjunto ferias, status igual "Em Curso". "férias previstas" = status igual "Prevista".',
         '8. Se o pedido não for consulta de dados (saudação, dúvida geral), use conjunto "indefinido" e escreva a resposta em resposta_direta, em linguagem militar respeitosa.',
         '9. Se o pedido citar "planilha" ou "exportar", a consulta continua sendo a mesma: apenas selecione o conjunto e os filtros.',
+        '10. Se houver documentos anexados e o pedido tratar do conteúdo deles, use conjunto "indefinido" e escreva em resposta_direta a análise, em linguagem militar respeitosa.',
         historicoTexto ? `Histórico recente da conversa:\n${historicoTexto}` : '',
+        conteudoDocumentos ? `Conteúdo dos documentos anexados:\n${conteudoDocumentos}` : '',
         `Pedido do superior: "${pergunta}"`,
       ].filter(Boolean).join('\n\n'),
       response_json_schema: {
@@ -149,6 +175,7 @@ export default async function (req: Request): Promise<Response> {
     if (!conjunto) {
       return Response.json({
         resposta: normalizar(plano?.resposta_direta)
+          || conteudoDocumentos
           || 'Às ordens, Senhor(a). Posso consultar efetivo, férias, períodos aquisitivos, atestados, JISOs, publicações, punições, armamentos, livro, contratos, cursos, promoções e lotações. Determine o dado desejado.',
         resultado: null,
       });
@@ -216,6 +243,7 @@ export default async function (req: Request): Promise<Response> {
           `Filtros aplicados: ${aplicados.length ? aplicados.map((filtro) => `${filtro.campo} ${filtro.operador} ${filtro.valor}`).join('; ') : 'nenhum'}`,
           `Total de registros encontrados: ${total}${total === limite ? ' (limite de exibição atingido)' : ''}`,
           `Amostra dos registros (JSON): ${JSON.stringify(amostra)}`,
+          conteudoDocumentos ? `Conteúdo dos documentos anexados:\n${conteudoDocumentos}` : '',
           total === 0
             ? 'Não há registros: informe que nada foi localizado com esses critérios.'
             : 'Se o superior pediu planilha, confirme que a planilha está disponível no botão abaixo.',

@@ -116,7 +116,6 @@ const moduleGuardByPage = {
   BackupSistema: { moduleName: 'Backup do Sistema' },
   DashboardAcervo: { actionKey: 'visualizar_acervo_historico', moduleName: 'Documentos Históricos' },
   CursosFormacao: { moduleKey: 'cursos_formacao', actionKey: 'visualizar_cursos_formacao', moduleName: 'Cursos de Formação' },
-  ControleProcessos: { moduleKey: 'acesso_controle_processos', actionKey: 'perm_visualizar_controle_processos', moduleName: 'Controle de Processos e Procedimentos' },
 };
 
 const moduleGuardByPageNormalized = Object.entries(moduleGuardByPage).reduce((acc, [pageKey, guard]) => {
@@ -138,7 +137,6 @@ const actionGuardByPage = {
   CreditosExtraordinariosFerias: { moduleKey: 'ferias', actionKey: 'visualizar_creditos_ferias', moduleName: 'Férias' },
   Atestados: { moduleKey: 'atestados', actionKey: 'visualizar_atestados', moduleName: 'Atestados' },
   ExtratoAtestadosMedicos: { moduleKey: 'atestados', actionKey: 'visualizar_atestados', moduleName: 'Atestados' },
-  ControleProcessos: { moduleKey: 'acesso_controle_processos', actionKey: 'perm_visualizar_controle_processos', moduleName: 'Controle de Processos e Procedimentos' },
   GerirCampanhasPortal: {
     moduleKey: 'campanhas_gerais',
     actionKeys: ['visualizar_campanhas_gerais', 'criar_campanhas', 'editar_campanhas', 'excluir_campanhas'],
@@ -372,7 +370,7 @@ function App() {
                   <RequireAction
                     moduleKey="controle_processos"
                     actionKey="visualizar_controle_processos"
-                    moduleName="Controle de Processos e Procedimentos"
+                    moduleName="Procedimentos Administrativos"
                   >
                     <Procedimentos />
                   </RequireAction>
@@ -411,7 +409,8 @@ function App() {
             />
             {/* Alias e redirecionamento para evitar 404 em acessos legados/manuais */}
             <Route path="/templates" element={<Navigate to="/TemplatesTexto" replace />} />
-            <Route path="/controle-processos" element={<Navigate to="/ControleProcessos" replace />} />
+            <Route path="/controle-processos" element={<Navigate to="/Procedimentos" replace />} />
+            <Route path="/ControleProcessos" element={<Navigate to="/Procedimentos" replace />} />
             <Route path="*" element={<PageNotFound />} />
           </Routes>
         </AuthProvider>

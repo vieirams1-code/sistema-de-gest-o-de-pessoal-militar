@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Paperclip } from 'lucide-react';
 import MascoteAvatar from '@/components/assistente/MascoteAvatar';
 import TabelaResultadoAssistente from '@/components/assistente/TabelaResultadoAssistente';
 
@@ -8,7 +8,17 @@ export default function MensagemAssistente({ mensagem }) {
     return (
       <div className="flex justify-end">
         <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#1e3a5f] px-3.5 py-2 text-sm text-white shadow-sm">
-          {mensagem.texto}
+          <p className="whitespace-pre-line">{mensagem.texto}</p>
+          {mensagem.anexos?.length > 0 && (
+            <ul className="mt-2 space-y-1 border-t border-white/20 pt-2">
+              {mensagem.anexos.map((anexo) => (
+                <li key={anexo.file_uri} className="flex items-center gap-1.5 text-[11px] text-blue-100">
+                  <Paperclip className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{anexo.file_name || 'Documento'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     );

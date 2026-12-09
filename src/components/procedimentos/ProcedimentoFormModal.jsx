@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,17 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/components/ui/use-toast';
 import MilitarSelector from '@/components/atestado/MilitarSelector';
 import EnvolvidosEditor from '@/components/procedimentos/EnvolvidosEditor';
-import { criarProcedimentoEscopado, atualizarProcedimentoEscopado } from '@/services/procedimentosEscopadoClient';
-import { TIPOS_PROCEDIMENTO, STATUS_PROCEDIMENTO, PRIORIDADES } from '@/components/procedimentos/procedimentoConfig';
-
-function addDias(base, dias) {
-  const texto = String(base || '').slice(0, 10);
-  if (!texto) return '';
-  const data = new Date(`${texto}T00:00:00Z`);
-  if (Number.isNaN(data.getTime())) return '';
-  data.setUTCDate(data.getUTCDate() + Number(dias || 0));
-  return data.toISOString().slice(0, 10);
-}
+import { criarProcedimentoEscopado, atualizarProcedimentoEscopado, obterCalendarioPrazos } from '@/services/procedimentosEscopadoClient';
+import { TIPOS_PROCEDIMENTO, STATUS_PROCEDIMENTO, PRIORIDADES, TIPOS_PRAZO } from '@/components/procedimentos/procedimentoConfig';
+import { montarCalendario, somarDias } from '@/utils/prazos/diasNaoUteis';
 
 const FORM_INICIAL = {
   tipo_procedimento: 'PAD',
@@ -27,6 +20,7 @@ const FORM_INICIAL = {
   data_portaria: '',
   data_instauracao: '',
   prazo_inicial_dias: 60,
+  tipo_prazo: 'corridos',
   prazo_final: '',
   autoridade_instauradora: '',
   encarregado_id: '',
@@ -49,6 +43,19 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
   const [envolvidosForm, setEnvolvidosForm] = useState([]);
   const [salvando, setSalvando] = useState(false);
 
+  const anoBase = Number(String(form.data_instauracao || '').slice(0, 4)) || new Date().getFullYear();
+  const { data: diasLancados = [] } = useQuery({
+    queryKey: ['procedimentos-calendario', anoBase],
+    queryFn: () => obterCalendarioPrazos([anoBase, anoBase + 1]),
+    staleTime: 5 * 60 * 1000,
+    enabled: open,
+  });
+  const diasNaoUteis = useMemo(() => {
+    const datas = new Set();
+    [anoBase, anoBase + 1].forEach((ano) => montarCalendario(ano, diasLancados).forEach((dia) => datas.add(dia)));
+    return datas;
+  }, [anoBase, diasLancados]);
+
   useEffect(() => {
     if (!open) return;
     setForm({ ...FORM_INICIAL, ...(procedimento || {}) });
@@ -58,10 +65,12 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
   const alterar = (campo, valor) => {
     setForm((prev) => {
       const proximo = { ...prev, [campo]: valor };
-      if ((campo === 'data_instauracao' || campo === 'prazo_inicial_dias') && !procedimento) {
-        proximo.prazo_final = addDias(
-          campo === 'data_instauracao' ? valor : prev.data_instauracao,
-          campo === 'prazo_inicial_dias' ? valor : prev.prazo_inicial_dias,
+      if (['data_instauracao', 'prazo_inicial_dias', 'tipo_prazo'].includes(campo) && !procedimento) {
+        proximo.prazo_final = somarDias(
+          proximo.data_instauracao,
+          proximo.prazo_inicial_dias,
+          proximo.tipo_prazo,
+          diasNaoUteis,
         );
       }
       return proximo;
@@ -125,7 +134,7 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
 
           <p className="text-xs text-slate-500">Informe os dados da portaria já emitida. Na ficha, você poderá gerar a publicação para o boletim.</p>
 
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label>Data da portaria</Label>
               <Input type="date" value={form.data_portaria || ''} onChange={(e) => alterar('data_portaria', e.target.value)} className="mt-1" />
@@ -134,15 +143,33 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
               <Label>Instauração</Label>
               <Input type="date" value={form.data_instauracao || ''} onChange={(e) => alterar('data_instauracao', e.target.value)} className="mt-1" />
             </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <Label>Prazo (dias)</Label>
               <Input type="number" min="0" value={form.prazo_inicial_dias} onChange={(e) => alterar('prazo_inicial_dias', e.target.value)} className="mt-1" />
+            </div>
+            <div>
+              <Label>Contagem do prazo</Label>
+              <Select value={form.tipo_prazo || 'corridos'} onValueChange={(v) => alterar('tipo_prazo', v)}>
+                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {TIPOS_PRAZO.map((tipo) => <SelectItem key={tipo.value} value={tipo.value}>{tipo.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label>Prazo final</Label>
               <Input type="date" value={form.prazo_final || ''} onChange={(e) => alterar('prazo_final', e.target.value)} className="mt-1" />
             </div>
           </div>
+
+          {form.tipo_prazo === 'uteis' && (
+            <p className="text-xs text-slate-500">
+              Em dias úteis, sábados, domingos, feriados nacionais e de Mato Grosso do Sul e os pontos facultativos lançados em Configurações não são contados.
+            </p>
+          )}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
