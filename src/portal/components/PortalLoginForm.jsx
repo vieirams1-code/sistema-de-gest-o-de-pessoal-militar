@@ -73,11 +73,14 @@ export default function PortalLoginForm() {
         return;
       }
 
-      const availableMethods = Array.isArray(response.metodos) && response.metodos.length > 0
-        ? response.metodos
-        : [{ canal: 'WHATSAPP', label: 'WhatsApp cadastrado' }];
-
+      const availableMethods = Array.isArray(response.metodos) ? response.metodos : [];
       setMetodos(availableMethods);
+
+      // Sem canal operacional configurado não há envio: nunca presumir WhatsApp.
+      if (availableMethods.length === 0) {
+        setErrorMsg('Nenhum canal de envio de código está disponível no momento. Procure a administração do portal.');
+        return;
+      }
 
       // Se houver apenas um método disponível ou padrão, seleciona e dispara automaticamente
       if (availableMethods.length === 1) {

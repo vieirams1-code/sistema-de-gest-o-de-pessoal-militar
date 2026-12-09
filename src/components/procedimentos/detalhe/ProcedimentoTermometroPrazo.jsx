@@ -51,7 +51,7 @@ export default function ProcedimentoTermometroPrazo({ procedimento, prazo, total
         <div className={`h-full rounded-full transition-all ${corBarra}`} style={{ width: `${percentual}%` }} />
       </div>
       <div className="flex justify-between text-[11px] font-medium text-slate-400">
-        <span>Início: {formatarData(procedimento?.data_instauracao)}</span>
+        <span>Início: {formatarData(procedimento?.data_portaria || procedimento?.data_instauracao)}</span>
         <span>Fim: {formatarData(procedimento?.prazo_final)}</span>
       </div>
     </div>

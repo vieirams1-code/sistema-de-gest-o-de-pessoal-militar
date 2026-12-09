@@ -45,7 +45,7 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
   const [salvando, setSalvando] = useState(false);
   const temProrrogacoes = Number(procedimento?.prorrogacoes_count || 0) > 0;
 
-  const anoBase = Number(String(form.data_instauracao || '').slice(0, 4)) || new Date().getFullYear();
+  const anoBase = Number(String(form.data_portaria || '').slice(0, 4)) || new Date().getFullYear();
   const { data: diasLancados = [] } = useQuery({
     queryKey: ['procedimentos-calendario', anoBase],
     queryFn: () => obterCalendarioPrazos([anoBase, anoBase + 1]),
@@ -67,9 +67,9 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
   const alterar = (campo, valor) => {
     setForm((prev) => {
       const proximo = { ...prev, [campo]: valor };
-      if (['data_instauracao', 'prazo_inicial_dias', 'tipo_prazo'].includes(campo) && !procedimento) {
+      if (['data_portaria', 'prazo_inicial_dias', 'tipo_prazo'].includes(campo) && !procedimento) {
         proximo.prazo_final = somarDias(
-          proximo.data_instauracao,
+          proximo.data_portaria,
           proximo.prazo_inicial_dias,
           proximo.tipo_prazo,
           diasNaoUteis,
@@ -88,6 +88,8 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
     try {
       const payload = {
         ...form,
+        // A instauração acompanha a data da portaria (campo único no cadastro).
+        data_instauracao: form.data_portaria || form.data_instauracao || '',
         prazo_inicial_dias: Number(form.prazo_inicial_dias || 0),
         envolvidos: envolvidosForm,
       };
@@ -140,10 +142,7 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
             <div>
               <Label>Data da portaria</Label>
               <Input type="date" value={form.data_portaria || ''} onChange={(e) => alterar('data_portaria', e.target.value)} className="mt-1" />
-            </div>
-            <div>
-              <Label>Instauração</Label>
-              <Input type="date" value={form.data_instauracao || ''} onChange={(e) => alterar('data_instauracao', e.target.value)} className="mt-1" />
+              <p className="mt-1 text-xs text-slate-500">A contagem do prazo inicial começa nesta data.</p>
             </div>
           </div>
 

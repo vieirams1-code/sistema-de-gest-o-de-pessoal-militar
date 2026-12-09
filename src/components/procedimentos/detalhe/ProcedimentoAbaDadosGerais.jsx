@@ -45,7 +45,6 @@ export default function ProcedimentoAbaDadosGerais({ procedimento, envolvidos = 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Metadado label="Portaria" valor={procedimento.numero_portaria} />
         <Metadado label="Data da portaria" valor={formatarData(procedimento.data_portaria)} />
-        <Metadado label="Instauração" valor={formatarData(procedimento.data_instauracao)} />
         <Metadado label="Unidade (OBM)" valor={procedimento.unidade} />
         <Metadado label="Contagem" valor={rotuloTipoPrazo(procedimento.tipo_prazo)} />
         <Metadado label="Prioridade" valor={procedimento.prioridade_risco} />

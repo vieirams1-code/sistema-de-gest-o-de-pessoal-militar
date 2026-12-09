@@ -109,8 +109,13 @@ export async function loadAuthConfig(base44Client: any): Promise<PortalAuthConfi
       return DEFAULT_AUTH_CONFIG;
     }
 
-    let configs = await PortalAuthConfig.filter({ ativo: true }, '-updated_at', 5, 0);
-    if (!Array.isArray(configs) || configs.length === 0) {
+    // PortalAuthConfig não possui os campos "ativo" nem "updated_at": consultar por
+    // eles fazia a API recusar a leitura e o portal cair nos valores padrão, exibindo
+    // envio de OTP mesmo com o modo provisório (CPF + matrícula) ligado.
+    let configs: any[] = [];
+    try {
+      configs = await PortalAuthConfig.list('-updated_date', 5, 0);
+    } catch (_errLista) {
       configs = await PortalAuthConfig.list();
     }
     if (!Array.isArray(configs) || configs.length === 0) {
@@ -128,6 +133,7 @@ export async function loadAuthConfig(base44Client: any): Promise<PortalAuthConfi
       // como ferias_permitir_3_etapas_10d=false.
       ...c,
       id: c.id,
+      provisional_cpf_matricula_enabled: c.provisional_cpf_matricula_enabled === true,
       email_enabled: typeof c.email_enabled === 'boolean' ? c.email_enabled : false,
       sms_enabled: typeof c.sms_enabled === 'boolean' ? c.sms_enabled : false,
       whatsapp_enabled: typeof c.whatsapp_enabled === 'boolean' ? c.whatsapp_enabled : true,
