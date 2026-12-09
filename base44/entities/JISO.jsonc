@@ -12,6 +12,11 @@
       "type": "string",
       "description": "LEGADO: v\u00ednculo unit\u00e1rio anterior \u00e0 entidade JISOAtestado."
     },
+    "sem_atestado": {
+      "type": "boolean",
+      "default": false,
+      "description": "JISO criada sem atestado vinculado (ex.: LTIP). Pode receber atestados posteriormente."
+    },
     "militar_id": {
       "type": "string"
     },

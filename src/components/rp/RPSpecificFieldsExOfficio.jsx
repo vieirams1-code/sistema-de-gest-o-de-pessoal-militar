@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import FormField from '@/components/militar/FormField';
 import { ATA_JISO_TARS_LABEL, ATA_JISO_TARS_PLACEHOLDER } from '@/components/atestado/ataJisoLabels';
+import { FINALIDADES_JISO, FINALIDADES_JISO_COM_ATESTADO } from '@/components/atestado/jisoFinalidades';
 export default function RPSpecificFieldsExOfficio({
   tipoRegistro,
   formData,
@@ -322,8 +323,7 @@ export default function RPSpecificFieldsExOfficio({
       );
 
     case 'Ata JISO': {
-      const finalidadesComAtestados = ['V.A.F', 'LTS', 'Atestado de Origem'];
-      const mostrarAtestados = finalidadesComAtestados.includes(formData.finalidade_jiso);
+      const mostrarAtestados = FINALIDADES_JISO_COM_ATESTADO.includes(formData.finalidade_jiso);
       const atestadosJISOPendentes = atestadosMilitar.filter(a =>
         (a.necessita_jiso || a.fluxo_homologacao === 'jiso' || Number(a.dias || 0) > 15) &&
         a.status === 'Ativo' &&
@@ -337,7 +337,7 @@ export default function RPSpecificFieldsExOfficio({
             <div className="lg:col-span-5 space-y-5">
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
-                  <FormField label="Finalidade" name="finalidade_jiso" value={formData.finalidade_jiso} onChange={handleChange} type="select" options={['V.A.F', 'LTS', 'Reserva Remunerada', 'Atestado de Origem']} required />
+                  <FormField label="Finalidade" name="finalidade_jiso" value={formData.finalidade_jiso} onChange={handleChange} type="select" options={FINALIDADES_JISO} required />
                 </div>
                 <div>
                   <FormField label="Seção JISO" name="secao_jiso" value={formData.secao_jiso} onChange={handleChange} placeholder="62/JISO/2025" />
@@ -392,7 +392,7 @@ export default function RPSpecificFieldsExOfficio({
                       </div>
                     )
                   ) : (
-                    <p className="text-sm text-slate-400">A seleção de atestados é exibida para as finalidades V.A.F, LTS e Atestado de Origem.</p>
+                    <p className="text-sm text-slate-400">A seleção de atestados é exibida para as finalidades V.A.F, LTS e Atestado de Origem. Nas demais, como LTIP, a ata é registrada sem atestado vinculado.</p>
                   )}
                 </div>
               </div>

@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useCurrentUser } from '@/components/auth/useCurrentUser';
 import AccessDenied from '@/components/auth/AccessDenied';
 import { jisoService, jisoContextKey, invalidateJisoQueries } from '@/services/jisoService';
+import { FINALIDADES_JISO } from '@/components/atestado/jisoFinalidades';
 import { aplicarTemplate, buildTemplateVarsContrato } from '@/components/utils/templateUtils.js';
 import { getTemplateAtivoPorTipo } from '@/components/rp/templateValidation';
 import { buildTemplateRenderMetadata } from '@/services/templateRenderMetadata';
@@ -352,7 +353,11 @@ export default function EditarJISO() {
                   <Badge className={STATUS_CLASS[jiso.status] || STATUS_CLASS.Rascunho}>{jiso.status}</Badge>
                 </div>
                 <h1 className="text-2xl font-bold text-[#1e3a5f]">{jiso.militar_posto} {jiso.militar_nome}</h1>
-                <p className="text-sm text-slate-500">Matrícula {jiso.militar_matricula_atual || jiso.militar_matricula || '—'} · {jiso.atestados?.length || 0} atestado(s)</p>
+                <p className="text-sm text-slate-500">
+                  Matrícula {jiso.militar_matricula_atual || jiso.militar_matricula || '—'} · {jiso.atestados?.length
+                    ? `${jiso.atestados.length} atestado(s)`
+                    : (jiso.sem_atestado ? 'sem atestado vinculado' : '0 atestado(s)')}
+                </p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -381,7 +386,7 @@ export default function EditarJISO() {
                   <Label>Finalidade</Label>
                   <Select value={form.finalidade_jiso || 'LTS'} onValueChange={(value) => setForm((p) => ({ ...p, finalidade_jiso: value }))} disabled={!canManage || isClosed}>
                     <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
-                    <SelectContent>{['LTS', 'V.A.F', 'Reserva Remunerada', 'Atestado de Origem'].map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
+                    <SelectContent>{FINALIDADES_JISO.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
                 <div><Label>TARS/NUP</Label><Input value={form.nup} onChange={(e) => setForm((p) => ({ ...p, nup: e.target.value }))} disabled={!canManage || isClosed} className="mt-1.5" /></div>
@@ -398,6 +403,11 @@ export default function EditarJISO() {
                 <h2 className="flex items-center gap-2 text-lg font-bold text-[#1e3a5f]"><Link2 className="h-5 w-5" /> Atestados vinculados</h2>
                 {canManage && !isClosed && <Button size="sm" variant="outline" onClick={() => setShowAdd(true)}><Plus className="mr-1.5 h-4 w-4" /> Adicionar</Button>}
               </div>
+              {jiso.sem_atestado && !(jiso.atestados || []).length && (
+                <p className="mb-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800">
+                  JISO independente, criada sem atestado vinculado (ex.: LTIP). Use <strong>Adicionar</strong> para vincular atestados quando existirem.
+                </p>
+              )}
               <div className="space-y-2">
                 {(jiso.atestados || []).map((atestado) => (
                   <div key={atestado.id} className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 md:flex-row md:items-center md:justify-between">

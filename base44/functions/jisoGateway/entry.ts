@@ -381,12 +381,40 @@ Deno.serve(async (req) => {
     if (action === 'CRIAR') {
       if (!perm.canManage) return error(403, 'FORBIDDEN_MANAGE', 'Permissão gerir_jiso é obrigatória.');
       const ids = unique((Array.isArray(payload.atestado_ids) ? payload.atestado_ids : []).map(asId));
-      const atestados = await validateSelectedAtestados(base44, ids, allowedAtestadoIds, perm.isAdmin);
-      const principal = atestados[0];
-      await validateLinkAvailability(base44, atestados);
       const input = authorizedPatch(payload.jiso || {}, {}, perm);
       const initialStatus = input.status || (input.data_jiso && input.hora_jiso ? 'Agendada' : 'Aguardando Agendamento');
       validateJiso({ ...input, status: initialStatus });
+
+      // JISO independente: criada sem atestado vinculado (ex.: LTIP). Pode receber atestados depois.
+      if (payload.sem_atestado === true || !ids.length) {
+        const militar = payload.militar || {};
+        const militarId = asId(militar.id);
+        if (!militarId) return error(400, 'MILITAR_REQUIRED', 'Selecione o militar para a JISO sem atestado.');
+        if (!perm.isAdmin) {
+          const scopedAuth = await getAuthz(base44, { effectiveEmail: payload.effectiveEmail, scopeMilitarIds: [militarId] });
+          if (scopedAuth.scopeCheck?.allAllowed !== true) return error(403, 'MILITAR_OUT_OF_SCOPE', 'Militar fora do escopo permitido.');
+        }
+        const jiso = await base44.asServiceRole.entities.JISO.create({
+          ...input,
+          militar_id: militarId,
+          militar_nome: asText(militar.nome, 200),
+          militar_posto: asText(militar.posto, 100),
+          militar_matricula: asText(militar.matricula, 50),
+          sem_atestado: true,
+          status: initialStatus,
+          origem: 'NATIVA',
+          versao: 1,
+        });
+        const codigo = `JISO-${new Date().getFullYear()}-${String(jiso.id || '').slice(-6).toUpperCase()}`;
+        const updated = await base44.asServiceRole.entities.JISO.update(jiso.id, { codigo });
+        await syncJisoBoard(base44, { ...jiso, ...updated, codigo }, 0);
+        await audit(base44, auditUser, 'CRIAR', jiso.id, { sem_atestado: true, militar_id: militarId });
+        return Response.json({ success: true, jiso: await buildDetail(base44, { ...jiso, ...updated, codigo }, perm.canSensitive, perm.canPublish) });
+      }
+
+      const atestados = await validateSelectedAtestados(base44, ids, allowedAtestadoIds, perm.isAdmin);
+      const principal = atestados[0];
+      await validateLinkAvailability(base44, atestados);
       const jiso = await base44.asServiceRole.entities.JISO.create({
         ...input,
         militar_id: principal.militar_id,
@@ -494,7 +522,7 @@ Deno.serve(async (req) => {
       validateJiso(jiso);
       const links = await activeLinksForJiso(base44, jisoId);
       const atestadoIds = unique(links.map((link: any) => asId(link.atestado_id)));
-      if (!atestadoIds.length) return error(422, 'JISO_SEM_ATESTADOS', 'A JISO não possui atestados vinculados.');
+      if (!atestadoIds.length && jiso.sem_atestado !== true) return error(422, 'JISO_SEM_ATESTADOS', 'A JISO não possui atestados vinculados.');
       const existing = await base44.asServiceRole.entities.PublicacaoExOfficio.filter({ jiso_id: jisoId, tipo: 'Ata JISO' }, '-created_date', 20, 0);
       const active = existing.find(publicationActive);
       if (active) return error(409, 'PUBLICACAO_EXISTENTE', 'Já existe publicação ativa para esta JISO.', { publicacao_id: active.id });

@@ -20,7 +20,11 @@ export const jisoService = {
   listar: () => invoke('LISTAR'),
   atestadosDisponiveis: () => invoke('ATESTADOS_DISPONIVEIS'),
   detalhar: (jisoId) => invoke('DETALHAR', { jiso_id: jisoId }),
-  criar: ({ atestadoIds, jiso }) => invoke('CRIAR', { atestado_ids: atestadoIds, jiso }),
+  criar: ({ atestadoIds = [], jiso, semAtestado = false, militar = null }) => invoke('CRIAR', {
+    atestado_ids: atestadoIds,
+    jiso,
+    ...(semAtestado ? { sem_atestado: true, militar } : {}),
+  }),
   atualizar: (jisoId, jiso, versao) => invoke('ATUALIZAR', { jiso_id: jisoId, jiso, versao }),
   vincularAtestados: (jisoId, atestadoIds) => invoke('VINCULAR_ATESTADOS', { jiso_id: jisoId, atestado_ids: atestadoIds }),
   removerVinculo: (jisoId, atestadoId, motivo) => invoke('REMOVER_VINCULO', { jiso_id: jisoId, atestado_id: atestadoId, motivo }),

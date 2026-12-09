@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useCurrentUser } from '@/components/auth/useCurrentUser';
 import AccessDenied from '@/components/auth/AccessDenied';
 import { jisoService, jisoContextKey, invalidateJisoQueries } from '@/services/jisoService';
+import { FINALIDADES_JISO } from '@/components/atestado/jisoFinalidades';
+import MilitarSelector from '@/components/atestado/MilitarSelector';
 import { createPageUrl } from '@/utils';
 
 const STATUS_CLASS = {
@@ -52,6 +54,8 @@ export default function AgendarJISO() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [atestadoSearch, setAtestadoSearch] = useState('');
   const [form, setForm] = useState(initialForm);
+  const [semAtestado, setSemAtestado] = useState(false);
+  const [militarSelecionado, setMilitarSelecionado] = useState(null);
 
   const { data: lista = [], isLoading: loadingJisos, error } = useQuery({
     queryKey: ['jisos-independentes', contextKey],
@@ -114,11 +118,23 @@ export default function AgendarJISO() {
   }, [filtered]);
 
   const createMutation = useMutation({
-    mutationFn: () => jisoService.criar({ atestadoIds: selectedIds, jiso: form }),
+    mutationFn: () => jisoService.criar({
+      atestadoIds: semAtestado ? [] : selectedIds,
+      jiso: form,
+      semAtestado,
+      militar: semAtestado && militarSelecionado ? {
+        id: militarSelecionado.id,
+        nome: militarSelecionado.nome_completo || militarSelecionado.nome_guerra || '',
+        posto: militarSelecionado.posto_graduacao || '',
+        matricula: militarSelecionado.matricula || '',
+      } : null,
+    }),
     onSuccess: (data) => {
       invalidateJisoQueries(queryClient);
       setShowCreate(false);
       setSelectedIds([]);
+      setSemAtestado(false);
+      setMilitarSelecionado(null);
       setForm(initialForm);
       const id = data?.jiso?.id;
       if (id) navigate(createPageUrl('EditarJISO') + `?jiso_id=${id}`);
@@ -128,6 +144,12 @@ export default function AgendarJISO() {
 
   const toggleAtestado = (id) => {
     setSelectedIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  };
+
+  const toggleSemAtestado = (checked) => {
+    setSemAtestado(checked);
+    setSelectedIds([]);
+    if (!checked) setMilitarSelecionado(null);
   };
 
   if (isLoading || !isAccessResolved) return null;
@@ -195,7 +217,7 @@ export default function AgendarJISO() {
           <div className="rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center">
             <CalendarDays className="mx-auto mb-3 h-12 w-12 text-slate-300" />
             <p className="font-semibold text-slate-700">Nenhuma JISO encontrada</p>
-            <p className="mt-1 text-sm text-slate-500">Crie uma JISO e vincule os atestados que serão analisados.</p>
+            <p className="mt-1 text-sm text-slate-500">Crie uma JISO com atestados vinculados ou uma JISO independente, sem atestado.</p>
           </div>
         ) : (
           <div className="space-y-6">
@@ -225,7 +247,7 @@ export default function AgendarJISO() {
                     <span className="flex items-center gap-2 text-slate-600"><CalendarDays className="h-4 w-4 text-blue-600" />{formatDate(item.data_jiso)}</span>
                     <span className="flex items-center gap-2 text-slate-600"><Clock className="h-4 w-4 text-blue-600" />{item.hora_jiso || '—'}</span>
                     <span className="flex items-center gap-2 text-slate-600"><MapPin className="h-4 w-4 text-blue-600" />{item.local_jiso || item.secao_jiso || '—'}</span>
-                    <span className="flex items-center gap-2 text-slate-600"><FileText className="h-4 w-4 text-blue-600" />{item.total_atestados || 0} atestado(s)</span>
+                    <span className="flex items-center gap-2 text-slate-600"><FileText className="h-4 w-4 text-blue-600" />{item.total_atestados ? `${item.total_atestados} atestado(s)` : 'Sem atestado vinculado'}</span>
                   </div>
                 </div>
               </button>
@@ -257,28 +279,56 @@ export default function AgendarJISO() {
           </DialogHeader>
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="space-y-3">
-              <Label>Atestados do militar</Label>
-              <Input value={atestadoSearch} onChange={(e) => setAtestadoSearch(e.target.value)} placeholder="Buscar militar, matrícula ou data..." />
-              {selectedMilitarId && (
-                <div className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
-                  Após o primeiro atestado, a seleção fica restrita ao mesmo militar.
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-blue-200 bg-blue-50/60 p-3">
+                <Checkbox checked={semAtestado} onCheckedChange={(value) => toggleSemAtestado(value === true)} className="mt-0.5" />
+                <span>
+                  <span className="block text-sm font-semibold text-blue-900">JISO sem atestado vinculado</span>
+                  <span className="block text-xs text-blue-700">
+                    Para inspeções que não decorrem de atestado médico, como LTIP, reserva ou aptidão. É possível vincular atestados depois.
+                  </span>
+                </span>
+              </label>
+
+              {semAtestado ? (
+                <div className="rounded-lg border border-slate-200 p-3">
+                  <Label className="mb-2 block">Militar inspecionado</Label>
+                  <MilitarSelector
+                    value={militarSelecionado?.id || ''}
+                    onChange={(_, valor) => { if (!valor) setMilitarSelecionado(null); }}
+                    onMilitarSelect={(militar) => setMilitarSelecionado(militar || null)}
+                  />
+                  {militarSelecionado && (
+                    <p className="mt-2 text-xs text-slate-500">
+                      {militarSelecionado.posto_graduacao} {militarSelecionado.nome_completo} · matrícula {militarSelecionado.matricula || '—'}
+                    </p>
+                  )}
                 </div>
+              ) : (
+                <>
+                  <Label>Atestados do militar</Label>
+                  <Input value={atestadoSearch} onChange={(e) => setAtestadoSearch(e.target.value)} placeholder="Buscar militar, matrícula ou data..." />
+                  {selectedMilitarId && (
+                    <div className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                      Após o primeiro atestado, a seleção fica restrita ao mesmo militar.
+                    </div>
+                  )}
+                  <div className="max-h-[430px] space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-2">
+                    {selectableAtestados.map((atestado) => (
+                      <label key={atestado.id} className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-100 p-3 hover:bg-slate-50">
+                        <Checkbox checked={selectedIds.includes(atestado.id)} onCheckedChange={() => toggleAtestado(atestado.id)} />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold">{atestado.militar_posto} {atestado.militar_nome}</span>
+                          <span className="block text-xs text-slate-500">
+                            {formatDate(atestado.data_inicio)} · {atestado.dias || 0} dia(s) · {atestado.tipo_afastamento || 'Atestado'}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                    {!selectableAtestados.length && <p className="p-6 text-center text-sm text-slate-500">Nenhum atestado encontrado.</p>}
+                  </div>
+                  <p className="text-xs font-semibold text-slate-600">{selectedIds.length} atestado(s) selecionado(s)</p>
+                </>
               )}
-              <div className="max-h-[430px] space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-2">
-                {selectableAtestados.map((atestado) => (
-                  <label key={atestado.id} className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-100 p-3 hover:bg-slate-50">
-                    <Checkbox checked={selectedIds.includes(atestado.id)} onCheckedChange={() => toggleAtestado(atestado.id)} />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold">{atestado.militar_posto} {atestado.militar_nome}</span>
-                      <span className="block text-xs text-slate-500">
-                        {formatDate(atestado.data_inicio)} · {atestado.dias || 0} dia(s) · {atestado.tipo_afastamento || 'Atestado'}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-                {!selectableAtestados.length && <p className="p-6 text-center text-sm text-slate-500">Nenhum atestado encontrado.</p>}
-              </div>
-              <p className="text-xs font-semibold text-slate-600">{selectedIds.length} atestado(s) selecionado(s)</p>
             </div>
 
             <div className="space-y-4">
@@ -293,14 +343,14 @@ export default function AgendarJISO() {
                 <Select value={form.finalidade_jiso} onValueChange={(value) => setForm((p) => ({ ...p, finalidade_jiso: value }))}>
                   <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {['LTS', 'V.A.F', 'Reserva Remunerada', 'Atestado de Origem'].map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
+                    {FINALIDADES_JISO.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
               <div><Label>TARS/NUP</Label><Input value={form.nup} onChange={(e) => setForm((p) => ({ ...p, nup: e.target.value }))} className="mt-1.5" /></div>
               <div className="flex justify-end gap-2 pt-4">
                 <Button variant="outline" onClick={() => setShowCreate(false)}>Cancelar</Button>
-                <Button disabled={!selectedIds.length || createMutation.isPending} onClick={() => createMutation.mutate()} className="bg-[#1e3a5f] hover:bg-[#2d4a6f]">
+                <Button disabled={(semAtestado ? !militarSelecionado?.id : !selectedIds.length) || createMutation.isPending} onClick={() => createMutation.mutate()} className="bg-[#1e3a5f] hover:bg-[#2d4a6f]">
                   {createMutation.isPending ? 'Criando...' : 'Criar JISO'}
                 </Button>
               </div>
