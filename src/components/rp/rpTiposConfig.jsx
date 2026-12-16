@@ -6,6 +6,7 @@
 import { getTemplateAtivoPorTipo } from '@/components/rp/templateValidation';
 import { TEMPLATES_PROCEDIMENTOS } from '@/components/procedimentos/procedimentoTemplates';
 import { DESIGNACAO_PROVISORIA, TIPOS_RP_PROCEDIMENTO, ROTULOS_PUBLICACAO_PROCEDIMENTO } from '@/components/procedimentos/procedimentoPublicacao';
+import { TIPO_TRABALHO_PROFISSIONAL } from '@/components/folha-alteracoes/folhaOficiais';
 
 // ─── Constantes de módulo ───────────────────────────────────────────────────
 export const MODULO_LIVRO = 'Livro';
@@ -261,6 +262,16 @@ export const RP_TIPOS_BASE = [
   },
 
   // CURSOS (contam pontuação para promoção)
+  {
+    value: TIPO_TRABALHO_PROFISSIONAL,
+    label: TIPO_TRABALHO_PROFISSIONAL,
+    grupo: 'Reconhecimento',
+    modulo: MODULO_EX_OFFICIO,
+    sexo: null,
+    descricao: 'Registro de trabalho profissional reconhecido como de interesse da Corporação.',
+    palavrasChave: ['trabalho', 'interesse', 'corporacao'],
+    destaque: true,
+  },
   {
     value: 'Curso de Extensão ou Especialização',
     label: 'Curso de Extensão ou Especialização',

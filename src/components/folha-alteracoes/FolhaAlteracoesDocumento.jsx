@@ -1,6 +1,7 @@
 import React from 'react';
 import { classificarPostoGraduacao } from '@/utils/postoQuadroCompatibilidade';
 import { resolverMatriculaAtual } from '@/services/matriculaMilitarViewService';
+import FolhaOficiaisDocumento from './FolhaOficiaisDocumento';
 
 function valorComFallback(valor, fallback = 'Não informado') {
   if (valor === null || valor === undefined) return fallback;
@@ -160,6 +161,8 @@ export default function FolhaAlteracoesDocumento({
   localFechamento,
   dataFechamento,
   impressaoConfig,
+  historicoOficiais,
+  erroHistorico,
   variant = 'screen',
   formatarData,
 }) {
@@ -174,20 +177,36 @@ export default function FolhaAlteracoesDocumento({
     <article
       className={[
         'fa-doc',
+        previa.oficiais ? 'fa-doc-oficiais' : '',
         isPrint ? 'fa-doc-print' : 'fa-doc-screen rounded-md border border-slate-300 bg-white p-6',
       ].join(' ')}
     >
-      <DocHeader impressaoConfig={impressaoConfig} militar={previa.militar} />
+      {previa.oficiais ? (
+        <>
+          {loadingHistorico && <p>Carregando publicações do semestre...</p>}
+          {erroHistorico && <p>Não foi possível carregar as publicações do semestre.</p>}
+          {historicoOficiais && !erroHistorico && <FolhaOficiaisDocumento
+            previa={previa}
+            secoes={historicoOficiais.secoes}
+            impressaoConfig={impressaoConfig}
+            matricula={matriculaAtualMilitar}
+          />}
+        </>
+      ) : (
+        <>
+          <DocHeader impressaoConfig={impressaoConfig} militar={previa.militar} />
 
-      <DocMilitarInfo
-        militar={previa.militar}
-        matriculaAtualMilitar={matriculaAtualMilitar}
-        periodo={previa.periodo}
-        formatarData={formatarData}
-        exibirComportamento={exibirComportamento}
-      />
+          <DocMilitarInfo
+            militar={previa.militar}
+            matriculaAtualMilitar={matriculaAtualMilitar}
+            periodo={previa.periodo}
+            formatarData={formatarData}
+            exibirComportamento={exibirComportamento}
+          />
 
-      <DocHistorico loadingHistorico={loadingHistorico} historicoPorAnoMes={historicoPorAnoMes} />
+          <DocHistorico loadingHistorico={loadingHistorico} historicoPorAnoMes={historicoPorAnoMes} />
+        </>
+      )}
 
       <DocFooter cabecalhoAssinatura={cabecalhoAssinatura} impressaoConfig={impressaoConfig} />
     </article>

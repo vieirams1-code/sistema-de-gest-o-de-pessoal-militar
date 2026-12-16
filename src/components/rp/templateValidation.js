@@ -3,6 +3,7 @@ import { DESIGNACAO_PROVISORIA, tipoRPDeProcedimento } from '../procedimentos/pr
 import { MODULO_DOCUMENTOS_MILITARES } from '../../services/documentosMilitares/documentoMilitarVarsService.js';
 import { lintTemplateDocumentoMilitar } from '../../services/documentosMilitares/documentoMilitarTemplateService.js';
 import { TIPO_TEMPLATE_NOTIFICACAO_JISO_WA } from '../../constants/whatsappTemplates.js';
+import { TIPO_TRABALHO_PROFISSIONAL } from '../folha-alteracoes/folhaOficiais.js';
 
 export const TEMPLATE_BLOQUEIO_MENSAGEM =
   'Template obrigatório não encontrado para este tipo de registro. Cadastre um template antes de continuar.';
@@ -38,7 +39,7 @@ export function normalizarModulo(modulo = '') {
 }
 
 export function tipoExigeTemplate(tipoRegistro = '') {
-  if (tipoRegistro === DESIGNACAO_PROVISORIA || tipoRPDeProcedimento(tipoRegistro)) return false;
+  if (tipoRegistro === DESIGNACAO_PROVISORIA || tipoRegistro === TIPO_TRABALHO_PROFISSIONAL || tipoRPDeProcedimento(tipoRegistro)) return false;
   const t = String(tipoRegistro).trim().toLowerCase();
   return (
     t !== 'geral' &&

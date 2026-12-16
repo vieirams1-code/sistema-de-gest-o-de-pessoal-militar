@@ -17,6 +17,8 @@ import MilitarSelector from '@/components/atestado/MilitarSelector';
 import NotaColetivaForm from '@/components/rp/coletiva/NotaColetivaForm';
 import RPSpecificFieldsLivro from '@/components/rp/RPSpecificFieldsLivro';
 import RPSpecificFieldsExOfficio from '@/components/rp/RPSpecificFieldsExOfficio';
+import RPFolhaOficiaisCampos from '@/components/rp/RPFolhaOficiaisCampos';
+import { TIPO_TRABALHO_PROFISSIONAL } from '@/components/folha-alteracoes/folhaOficiais';
 import { DESIGNACAO_PROVISORIA, TIPOS_RP_PROCEDIMENTO, tipoRPDeProcedimento, aceitaPublicacaoSemMilitar, montarTextoProcedimento, montarTextoDesignacaoProvisoria } from '@/components/procedimentos/procedimentoPublicacao';
 import { obterProcedimentoEscopado } from '@/services/procedimentosEscopadoClient';
 import { criarPublicacaoProcedimento, enviarAnexoPublicacao } from '@/services/publicacaoProcedimentoService';
@@ -63,9 +65,9 @@ function nomeEntidadePorModulo(modulo) {
 
 
 function montarResumoEdicaoCamposPublicacao(antes = {}, depois = {}) {
-  const campos = ['nota_para_bg', 'numero_bg', 'data_bg'];
+  const campos = ['nota_para_bg', 'numero_bg', 'data_bg', 'folha_oficiais_classificacao', 'folha_oficiais_posto_punicao', 'trabalho_profissional_titulo'];
   const alterados = campos.filter((campo) => String(antes[campo] || '') !== String(depois[campo] || ''));
-  if (!alterados.length) return 'Edição de publicação sem alteração de campos de BG.';
+  if (!alterados.length) return 'Edição de publicação.';
   return `Edição de publicação com alteração em: ${alterados.join(', ')}.`;
 }
 
@@ -724,6 +726,7 @@ export default function CadastrarRegistroRP() {
       ...d,
       tipo_registro: tipoVal,
       status: calcularStatusPublicacaoRegistro(d),
+      ...(tipoVal === 'Registro de Publicação DOEMS' ? { data_registro: d.data_publicacao || d.data_registro || '' } : {}),
     }));
     const tipo = tiposFiltrados.find(t => t.value === tipoVal);
     if (tipo) setSelectedTipo(tipo);
@@ -896,7 +899,14 @@ export default function CadastrarRegistroRP() {
 
   const handleTipoSelect = (tipo) => {
     setSelectedTipo(tipo);
-    setFormData(prev => ({ ...prev, tipo_registro: tipo.value }));
+    setFormData(prev => ({
+      ...prev,
+      tipo_registro: tipo.value,
+      ...(prev.tipo_registro !== tipo.value ? {
+        folha_oficiais_classificacao: 'automatico',
+        folha_oficiais_posto_punicao: '',
+      } : {}),
+    }));
     setTipoSearch('');
   };
 
@@ -951,7 +961,9 @@ export default function CadastrarRegistroRP() {
           procedimento_id: procedimentoId,
           ...(procedimentoPrazoId ? { procedimento_prazo_id: procedimentoPrazoId } : {}),
         } : {}),
-        data_publicacao: exOfficioBase.data_publicacao || data.data_registro || '',
+        data_publicacao: tipo_registro === 'Registro de Publicação DOEMS'
+          ? data.data_registro
+          : exOfficioBase.data_publicacao || data.data_registro || '',
         status: exOfficioBase.status || 'Aguardando Nota',
       };
       const metadataRender = buildTemplateRenderMetadata({
@@ -1082,6 +1094,7 @@ export default function CadastrarRegistroRP() {
         queryClient.invalidateQueries({ queryKey: ['publicacoes-ex-officio'] }),
         queryClient.invalidateQueries({ queryKey: ['publicacoes-lista'] }),
         queryClient.invalidateQueries({ queryKey: ['registros-militar-registros'] }),
+        queryClient.invalidateQueries({ queryKey: ['folha-alteracoes-historico'] }),
         queryClient.invalidateQueries({ queryKey: ['procedimento-administrativo'] }),
         queryClient.invalidateQueries({ queryKey: ['militares'] }),
         queryClient.invalidateQueries({ queryKey: ['punicoes-disciplinares'] }),
@@ -1213,6 +1226,17 @@ export default function CadastrarRegistroRP() {
       delete payload.militares_ids;
       delete payload.militares_vinculados;
     }
+    if (formData.tipo_registro === TIPO_TRABALHO_PROFISSIONAL &&
+        (!payload.trabalho_profissional_titulo?.trim() || !payload.texto_publicacao?.trim())) {
+      alert('Informe o título do trabalho e o texto de publicação.');
+      return;
+    }
+    if (formData.tipo_registro !== TIPO_TRABALHO_PROFISSIONAL) delete payload.trabalho_profissional_titulo;
+    if (isRegistroPublicacaoDOEMS && (!payload.data_registro || !payload.doems_edicao_numero?.trim() ||
+        !payload.subtipo_geral?.trim() || !payload.texto_publicacao?.trim())) {
+      alert('Informe a data, a edição, o subtipo e o texto da publicação no DOEMS.');
+      return;
+    }
     if (PLACEHOLDER_RESIDUAL_REGEX.test(String(payload.texto_publicacao || ''))) {
       alert(PLACEHOLDER_RESIDUAL_MENSAGEM);
       return;
@@ -1245,7 +1269,7 @@ export default function CadastrarRegistroRP() {
     && (tipoProcedimentoRP !== TIPOS_RP_PROCEDIMENTO.designacao || formData.militar_id === procedimentoOrigem?.encarregado_id);
   const canAdvanceFromStep3 = !!formData.data_registro && (
     formData.tipo_registro !== DESIGNACAO_PROVISORIA || Boolean(formData.funcao?.trim() && formData.data_designacao)
-  );
+  ) && (formData.tipo_registro !== TIPO_TRABALHO_PROFISSIONAL || Boolean(formData.trabalho_profissional_titulo?.trim()));
   const estadosCarregamentoRP = [
     fetchingRegistro ? 'Atualizando registro em edição' : null,
     (fetchingTiposCustom || fetchingTemplatesAtivos) ? 'Atualizando catálogo de tipos/templates' : null,
@@ -1567,6 +1591,10 @@ export default function CadastrarRegistroRP() {
               {!isRegistroPublicacaoDOEMS && (
                 <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                   <h2 className="mb-4 text-base font-semibold text-[#1e3a5f]">Dados do Registro</h2>
+                  {formData.tipo_registro === TIPO_TRABALHO_PROFISSIONAL && (
+                    <FormField label="Título do trabalho profissional" name="trabalho_profissional_titulo"
+                      value={formData.trabalho_profissional_titulo} onChange={handleChange} className="mb-4" required />
+                  )}
                   <div className="grid gap-4 sm:grid-cols-2">
                     <FormField
                       label={moduloAtual === MODULO_EX_OFFICIO ? 'Data da publicação' : 'Data do Registro'}
@@ -1612,6 +1640,10 @@ export default function CadastrarRegistroRP() {
                   {isRegistroPublicacaoDOEMS ? 'Dados da Publicação DOEMS' : 'Finalização'}
                 </h2>
 
+                {formData.militar_id && !tipoRPDeProcedimento(formData.tipo_registro) &&
+                  !['Apostila', 'Tornar sem Efeito'].includes(formData.tipo_registro) && (
+                    <RPFolhaOficiaisCampos formData={formData} handleChange={handleChange} />
+                  )}
                 {isRegistroPublicacaoDOEMS ? (
                   <div className="space-y-4">
                     <div className="mb-4 rounded-lg bg-blue-50 p-4 text-sm text-blue-800 border border-blue-100">
@@ -1791,7 +1823,7 @@ export default function CadastrarRegistroRP() {
                         )}
                       </div>
                       <p className="mt-1 text-[11px] text-slate-500">
-                        {usaTextoProcedimento ? 'Revise a redação, a fundamentação e os encaminhamentos antes de salvar.' : TEMPLATE_GOVERNANCA.source_of_truth === TEMPLATE_SOURCE_OF_TRUTH.MANUAL_OVERRIDE
+                        {formData.tipo_registro === TIPO_TRABALHO_PROFISSIONAL ? 'Informe o texto do ato que reconhece o trabalho.' : usaTextoProcedimento ? 'Revise a redação, a fundamentação e os encaminhamentos antes de salvar.' : TEMPLATE_GOVERNANCA.source_of_truth === TEMPLATE_SOURCE_OF_TRUTH.MANUAL_OVERRIDE
                           ? 'Texto derivado do template com sobrescrita manual.'
                           : 'Texto derivado do template.'}
                       </p>

@@ -153,6 +153,9 @@ export function extrairSnapshotPublicacao(registro = {}) {
     nota_para_bg: toText(registro.nota_para_bg),
     numero_bg: toText(registro.numero_bg),
     data_bg: toText(registro.data_bg),
+    ...(registro.folha_oficiais_classificacao ? { folha_oficiais_classificacao: registro.folha_oficiais_classificacao } : {}),
+    ...(registro.folha_oficiais_posto_punicao ? { folha_oficiais_posto_punicao: registro.folha_oficiais_posto_punicao } : {}),
+    ...(registro.trabalho_profissional_titulo ? { trabalho_profissional_titulo: registro.trabalho_profissional_titulo } : {}),
     status_calculado: normalizarStatusPublicacao(registro.status_calculado) || calcularStatusPublicacaoRegistro(registro),
   });
 }

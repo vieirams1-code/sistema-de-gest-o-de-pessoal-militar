@@ -44,7 +44,7 @@ export async function operarPublicacaoColetiva({ base44, operation, data, regist
   if (merged.numero_bg && !String(merged.nota_para_bg || '').trim()) return erro('Informe a nota para publicar no BG.');
   const militares = await base44.asServiceRole.entities.Militar.filter({ id: { $in: ids } }, undefined, 500, 0, ['id', 'nome_completo', 'posto_graduacao', 'matricula', 'quadro']);
   if (militares.length !== ids.length) return erro('Um ou mais militares não foram encontrados. Nenhuma alteração foi gravada.');
-  const camposPermitidos = ['tipo', 'data_publicacao', 'texto_publicacao', 'modo_texto_coletivo', 'cabecalho_coletiva', 'modelo_coletivo_id', 'nota_para_bg', 'numero_bg', 'data_bg', 'observacoes', 'nota_conciliada_boletim', 'apostilada_por_id', 'tornada_sem_efeito_por_id'];
+  const camposPermitidos = ['tipo', 'data_publicacao', 'texto_publicacao', 'modo_texto_coletivo', 'cabecalho_coletiva', 'modelo_coletivo_id', 'nota_para_bg', 'numero_bg', 'data_bg', 'observacoes', 'nota_conciliada_boletim', 'apostilada_por_id', 'tornada_sem_efeito_por_id', 'folha_oficiais_classificacao'];
   const seguro = Object.fromEntries(camposPermitidos.filter(k => Object.hasOwn(data, k)).map(k => [k, data[k]]));
   const vinculos = ids.map(id => {
     const m = militares.find(v => String(v.id) === id);

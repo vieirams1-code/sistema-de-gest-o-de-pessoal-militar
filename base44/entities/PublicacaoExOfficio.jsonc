@@ -326,6 +326,19 @@
       "type": "string",
       "description": "Nome do curso conclu\u00eddo (extens\u00e3o/especializa\u00e7\u00e3o ou gradua\u00e7\u00e3o/p\u00f3s-gradua\u00e7\u00e3o)."
     },
+    "folha_oficiais_classificacao": {
+      "type": "string",
+      "enum": ["automatico", "trabalho_profissional", "punicao", "elogio_bravura", "elogio_meritorio", "curso", "fora_da_folha"],
+      "description": "Enquadramento do ato na Folha de Alteração de Oficiais."
+    },
+    "folha_oficiais_posto_punicao": {
+      "type": "string",
+      "description": "Posto ou graduação em que a punição foi aplicada, conforme o ato publicado."
+    },
+    "trabalho_profissional_titulo": {
+      "type": "string",
+      "description": "Título do trabalho profissional reconhecido pela publicação."
+    },
     "curso_instituicao": {
       "type": "string",
       "description": "Institui\u00e7\u00e3o promotora do curso (ex.: Secretaria Nacional de Seguran\u00e7a P\u00fablica (SENASP))."
