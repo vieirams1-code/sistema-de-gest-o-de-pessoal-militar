@@ -18,7 +18,7 @@ import NotaColetivaForm from '@/components/rp/coletiva/NotaColetivaForm';
 import RPSpecificFieldsLivro from '@/components/rp/RPSpecificFieldsLivro';
 import RPSpecificFieldsExOfficio from '@/components/rp/RPSpecificFieldsExOfficio';
 import RPFolhaOficiaisCampos from '@/components/rp/RPFolhaOficiaisCampos';
-import { TIPO_TRABALHO_PROFISSIONAL } from '@/components/folha-alteracoes/folhaOficiais';
+import { TIPO_TRABALHO_PROFISSIONAL } from '@/utils/folhaAlteracaoPromocao/classificacaoOficiais';
 import { DESIGNACAO_PROVISORIA, TIPOS_RP_PROCEDIMENTO, tipoRPDeProcedimento, aceitaPublicacaoSemMilitar, montarTextoProcedimento, montarTextoDesignacaoProvisoria } from '@/components/procedimentos/procedimentoPublicacao';
 import { obterProcedimentoEscopado } from '@/services/procedimentosEscopadoClient';
 import { criarPublicacaoProcedimento, enviarAnexoPublicacao } from '@/services/publicacaoProcedimentoService';
@@ -1094,7 +1094,7 @@ export default function CadastrarRegistroRP() {
         queryClient.invalidateQueries({ queryKey: ['publicacoes-ex-officio'] }),
         queryClient.invalidateQueries({ queryKey: ['publicacoes-lista'] }),
         queryClient.invalidateQueries({ queryKey: ['registros-militar-registros'] }),
-        queryClient.invalidateQueries({ queryKey: ['folha-alteracoes-historico'] }),
+        queryClient.invalidateQueries({ queryKey: ['folha-alteracao-promocao'] }),
         queryClient.invalidateQueries({ queryKey: ['procedimento-administrativo'] }),
         queryClient.invalidateQueries({ queryKey: ['militares'] }),
         queryClient.invalidateQueries({ queryKey: ['punicoes-disciplinares'] }),

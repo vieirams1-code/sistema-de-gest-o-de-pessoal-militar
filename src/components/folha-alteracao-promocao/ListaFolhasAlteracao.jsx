@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Eye, Printer } from 'lucide-react';
 
 export default function ListaFolhasAlteracao({
+  publico,
   folhas,
   selecionados,
   onToggle,
@@ -39,11 +40,14 @@ export default function ListaFolhasAlteracao({
               <p className="text-sm font-medium text-slate-800">{folha.identificacao}</p>
               <p className="text-xs text-slate-500">{folha.unidade || 'Lotação não informada'}</p>
             </div>
-            <div className="w-32 text-xs text-slate-600">
+            {folha.modelo !== 'oficiais' && <div className="w-32 text-xs text-slate-600">
               <span className="block text-[10px] uppercase tracking-wide text-slate-400">Comportamento</span>
               {folha.comportamento}
-            </div>
+            </div>}
             <div className="flex items-center gap-1.5">
+              {folha.modelo === 'oficiais' && (
+                <Badge variant="outline">{folha.totais.trabalhos} trab.</Badge>
+              )}
               <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-700">
                 {folha.totais.punicoes} pun.
               </Badge>
@@ -53,6 +57,7 @@ export default function ListaFolhasAlteracao({
               <Badge variant="outline" className="border-sky-200 bg-sky-50 text-sky-700">
                 {folha.totais.cursos} cursos
               </Badge>
+              {folha.pendencias?.length > 0 && <Badge variant="outline">Conferir</Badge>}
             </div>
             <Button size="sm" variant="ghost" onClick={() => onVisualizar(folha)}>
               <Eye className="h-4 w-4" />
@@ -66,7 +71,7 @@ export default function ListaFolhasAlteracao({
 
         {folhas.length === 0 && (
           <p className="px-4 py-10 text-center text-sm text-slate-500">
-            Nenhum sargento encontrado para a seleção.
+            {publico === 'oficiais' ? 'Nenhum oficial ou aspirante encontrado para a seleção.' : 'Nenhum sargento encontrado para a seleção.'}
           </p>
         )}
       </div>

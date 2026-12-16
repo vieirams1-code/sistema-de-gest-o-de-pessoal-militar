@@ -6,7 +6,7 @@
 import { getTemplateAtivoPorTipo } from '@/components/rp/templateValidation';
 import { TEMPLATES_PROCEDIMENTOS } from '@/components/procedimentos/procedimentoTemplates';
 import { DESIGNACAO_PROVISORIA, TIPOS_RP_PROCEDIMENTO, ROTULOS_PUBLICACAO_PROCEDIMENTO } from '@/components/procedimentos/procedimentoPublicacao';
-import { TIPO_TRABALHO_PROFISSIONAL } from '@/components/folha-alteracoes/folhaOficiais';
+import { TIPO_TRABALHO_PROFISSIONAL } from '@/utils/folhaAlteracaoPromocao/classificacaoOficiais';
 
 // ─── Constantes de módulo ───────────────────────────────────────────────────
 export const MODULO_LIVRO = 'Livro';

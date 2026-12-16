@@ -3,10 +3,10 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import FormField from '@/components/militar/FormField';
 import { POSTOS_GRADUACOES_HIERARQUIA } from '@/constants/postosGraduacoes';
-import { CLASSIFICACOES_FOLHA_OFICIAIS, classificacaoFolhaOficiais } from '@/components/folha-alteracoes/folhaOficiais';
+import { CLASSIFICACOES_FOLHA_OFICIAIS, publicacaoClassificadaComoPunicao } from '@/utils/folhaAlteracaoPromocao/classificacaoOficiais';
 
 export default function RPFolhaOficiaisCampos({ formData, handleChange, coletiva = false, disabled = false }) {
-  const punicao = classificacaoFolhaOficiais(formData) === 'punicao';
+  const punicao = publicacaoClassificadaComoPunicao(formData);
   return (
     <div className="mb-4 grid gap-4 rounded-md border p-4 sm:grid-cols-2">
       <div className="space-y-1.5">

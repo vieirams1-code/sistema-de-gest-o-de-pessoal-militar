@@ -14,6 +14,8 @@ const MODOS = [
 ];
 
 export default function FiltrosFolhaAlteracao({
+  publico,
+  onPublico,
   periodo,
   semestre,
   ano,
@@ -46,6 +48,16 @@ export default function FiltrosFolhaAlteracao({
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-end gap-4">
+        <div className="w-40">
+          <Label htmlFor="fap-publico" className="text-xs font-semibold uppercase tracking-wide text-slate-500">Modelo da folha</Label>
+          <Select value={publico} onValueChange={onPublico}>
+            <SelectTrigger id="fap-publico" className="mt-1"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="sargentos">Sargentos</SelectItem>
+              <SelectItem value="oficiais">Oficiais</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         <div className="w-40">
           <Label className="text-xs font-semibold uppercase tracking-wide text-slate-500">Semestre</Label>
           <Select value={String(semestre)} onValueChange={(v) => onSemestre(Number(v))}>
@@ -144,7 +156,7 @@ export default function FiltrosFolhaAlteracao({
               />
               <div className="max-h-64 overflow-y-auto">
                 {militaresFiltrados.length === 0 && (
-                  <p className="px-2 py-3 text-sm text-slate-500">Nenhum sargento encontrado.</p>
+                  <p className="px-2 py-3 text-sm text-slate-500">{publico === 'oficiais' ? 'Nenhum oficial ou aspirante encontrado.' : 'Nenhum sargento encontrado.'}</p>
                 )}
                 {militaresFiltrados.map((folha) => (
                   <button

@@ -17,6 +17,8 @@ p, h1 { margin: 0; }
 .fap-item-texto { margin-top: 1mm; text-align: justify; text-justify: inter-word; white-space: normal; overflow-wrap: break-word; hyphens: none; orphans: 2; widows: 2; }
 .fap-sheet footer { margin-top: 10.6mm; text-align: center; line-height: 1.5; break-inside: avoid; page-break-inside: avoid; }
 .fap-sheet footer .mt-16 { margin-top: 17mm; }
+.fap-oficiais { font-family: Arial, sans-serif; }
+.fap-oficiais .fap-emissao { text-align: right; }
 @media screen {
   body { width: 210mm; max-width: 100%; margin: 0 auto; padding: 15mm 18mm 18mm; }
   .fap-sheet + .fap-sheet { margin-top: 25mm; }

@@ -8,6 +8,12 @@ function normalizarConteudo(conteudo = []) {
 }
 
 function montarItens(folha) {
+  if (folha.modelo === 'oficiais') return [
+    { numero: 1, rotulo: 'TRABALHOS PROFISSIONAIS DE INTERESSE DA CORPORAÇÃO', conteudo: normalizarConteudo(folha.trabalhosProfissionais) },
+    { numero: 2, rotulo: 'PUNIÇÕES DISCIPLINARES COMO OFICIAL BM', conteudo: normalizarConteudo(folha.punicoes) },
+    { numero: 3, rotulo: 'ELOGIOS POR AÇÃO DE BRAVURA OU AÇÃO MERITÓRIA', conteudo: normalizarConteudo(folha.elogios) },
+    { numero: 4, rotulo: 'CURSOS PROFISSIONAIS DE EXTENSÃO OU ESPECIALIZAÇÃO', conteudo: normalizarConteudo(folha.cursosExtensao) },
+  ];
   return [
     { numero: 1, rotulo: 'COMPORTAMENTO', conteudo: normalizarConteudo([`“${folha.comportamento}”`]), inline: true },
     { numero: 2, rotulo: 'PUNIÇÕES DISCIPLINARES COMO SARGENTO BM', conteudo: normalizarConteudo(folha.punicoes) },
@@ -17,7 +23,7 @@ function montarItens(folha) {
   ];
 }
 
-function ItemFolha({ item }) {
+function ItemFolha({ item, oficiais }) {
   const semRegistro = item.conteudo.length === 1 && item.conteudo[0] === 'NÃO HOUVE';
 
   return (
@@ -25,6 +31,7 @@ function ItemFolha({ item }) {
       <p className="fap-item-rotulo">
         <span className="font-bold">{item.numero}. {item.rotulo}:</span>
         {semRegistro && <span className="ml-1 font-bold">NÃO HOUVE</span>}
+        {oficiais && item.conteudo.length === 0 && <span className="ml-1">Sem Alteração.</span>}
         {item.inline && <span className="ml-1 font-bold">{item.conteudo[0]}</span>}
       </p>
       {!semRegistro && !item.inline && item.conteudo.map((texto, indice) => (
@@ -38,6 +45,8 @@ export default function FolhaAlteracaoPromocaoDocumento({ folha, periodo, assina
   if (!folha || !periodo) return null;
 
   const itens = montarItens(folha);
+  const oficiais = folha.modelo === 'oficiais';
+  const matriculaMilitar = String(folha.militar?.matricula || '').trim();
   const local = String(assinatura?.local || '').trim();
   const dataAssinatura = formatarDataExtenso(assinatura?.data);
   const nomeAssinante = String(assinatura?.nome || '').trim();
@@ -50,7 +59,7 @@ export default function FolhaAlteracaoPromocaoDocumento({ folha, periodo, assina
   const funcaoAssinante = String(assinatura?.funcao || '').trim();
 
   return (
-    <article className={`fap-sheet bg-white font-serif text-[10.5pt] leading-[1.38] text-[#111827] ${className}`}>
+    <article className={`fap-sheet bg-white text-[10.5pt] leading-[1.38] text-[#111827] ${oficiais ? 'fap-oficiais font-sans' : 'font-serif'} ${className}`}>
       <header className="text-center uppercase leading-[1.3]">
         <p className="font-semibold">ESTADO DE MATO GROSSO DO SUL</p>
         <p className="font-semibold">SECRETARIA DE ESTADO DE JUSTIÇA E SEGURANÇA PÚBLICA</p>
@@ -59,20 +68,22 @@ export default function FolhaAlteracaoPromocaoDocumento({ folha, periodo, assina
       </header>
 
       <h1 className="mt-5 text-center text-[12pt] font-bold uppercase">
-        Folha de Alteração Fins Promoção - Praças
+        {oficiais ? 'Folha de Alteração – Oficiais' : 'Folha de Alteração Fins Promoção - Praças'}
       </h1>
 
       <div className="mt-4 uppercase">
         <p>REFERENTE: {periodo.referencia}</p>
-        <p>GRAD/NOME: {folha.identificacao}</p>
+        <p>{oficiais ? 'POSTO/NOME/MATRÍCULA' : 'GRAD/NOME'}: {folha.identificacao}
+          {oficiais && matriculaMilitar ? ` / mat.: ${matriculaMilitar}.` : ''}
+        </p>
       </div>
 
       <div className="mt-4 space-y-3">
-        {itens.map((item) => <ItemFolha key={item.numero} item={item} />)}
+        {itens.map((item) => <ItemFolha key={item.numero} item={item} oficiais={oficiais} />)}
       </div>
 
       <footer className="mt-10 text-center leading-[1.5]">
-        <p>{[local, dataAssinatura].filter(Boolean).join(', ')}{dataAssinatura ? '.' : ''}</p>
+        <p className={oficiais ? 'fap-emissao text-right' : undefined}>{[local, dataAssinatura].filter(Boolean).join(', ')}{dataAssinatura ? '.' : ''}</p>
         {(nomeAssinante || postoQuadroAssinante) && (
           <p className="mt-16">
             {nomeAssinante && <span className="font-bold">{nomeAssinante}</span>}

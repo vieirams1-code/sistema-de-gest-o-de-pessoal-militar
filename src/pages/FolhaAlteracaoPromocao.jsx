@@ -51,6 +51,7 @@ export default function FolhaAlteracaoPromocao() {
   const { toast } = useToast();
   const [semestre, setSemestre] = useState(padrao.semestre);
   const [ano, setAno] = useState(padrao.ano);
+  const [publico, setPublico] = useState('sargentos');
   const [modo, setModo] = useState('todos');
   const [unidadesSelecionadas, setUnidadesSelecionadas] = useState([]);
   const [militarId, setMilitarId] = useState('');
@@ -62,9 +63,10 @@ export default function FolhaAlteracaoPromocao() {
   const chaveAssinatura = chaveArmazenamento(user);
   const [assinatura, setAssinatura] = useState(() => carregarAssinatura(chaveArmazenamento(user)));
 
+  const dataEmissao = publico === 'oficiais' ? assinatura.data || hojeISO() : undefined;
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['folha-alteracao-promocao', semestre, ano],
-    queryFn: () => carregarDadosFolhaAlteracao({ semestre, ano }),
+    queryKey: ['folha-alteracao-promocao', publico, semestre, ano, dataEmissao],
+    queryFn: () => carregarDadosFolhaAlteracao({ semestre, ano, publico, dataEmissao }),
     staleTime: 60 * 1000,
   });
 
@@ -142,7 +144,7 @@ export default function FolhaAlteracaoPromocao() {
               Folha de Alteração para Fins de Promoção
             </h1>
             <p className="mt-1 text-sm text-slate-500">
-              Alterações semestrais de sargentos para envio à Diretoria de Pessoal.
+              Alterações semestrais para envio à Diretoria de Pessoal.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -165,6 +167,14 @@ export default function FolhaAlteracaoPromocao() {
         )}
 
         <FiltrosFolhaAlteracao
+          publico={publico}
+          onPublico={(valor) => {
+            setPublico(valor);
+            setMilitarId('');
+            setBuscaMilitar('');
+            setUnidadesSelecionadas([]);
+            setFolhaPreview(null);
+          }}
           periodo={periodo || { prazoTexto: '—' }}
           semestre={semestre}
           ano={ano}
@@ -201,6 +211,7 @@ export default function FolhaAlteracaoPromocao() {
 
         {!isLoading && !isError && (
           <ListaFolhasAlteracao
+            publico={publico}
             folhas={folhasFiltradas}
             selecionados={selecionados}
             onToggle={alternarSelecionado}
@@ -219,6 +230,14 @@ export default function FolhaAlteracaoPromocao() {
               {folhaPreview?.identificacao}
             </DialogTitle>
           </DialogHeader>
+          {folhaPreview?.pendencias?.length > 0 && (
+            <div role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <p className="font-semibold">Publicações para conferir</p>
+              <ul className="mt-1 list-disc pl-4">
+                {folhaPreview.pendencias.map((pendencia) => <li key={pendencia}>{pendencia}</li>)}
+              </ul>
+            </div>
+          )}
           <div className="max-h-[70vh] overflow-y-auto bg-slate-100 p-4">
             <FolhaAlteracaoPromocaoDocumento
               folha={folhaPreview}

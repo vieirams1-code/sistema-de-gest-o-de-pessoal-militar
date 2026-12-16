@@ -1,14 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import {
+  POSTOS_CONSULTA_OFICIAIS, abreviarPostoOficial, buscarAtosParaOficiais, montarSecoesOficiais,
+  normalizarDataPublicacao, ordemPostoOficial,
+} from '../../shared/folhaPromocaoOficiais.mjs';
 
 // =====================================================================
 // folhaAlteracaoPromocaoGateway
 // ---------------------------------------------------------------------
-// Monta as folhas de alteração semestrais para fins de promoção (praças).
+// Monta as folhas de alteração semestrais para fins de promoção.
 //
 // Regras:
 //   - autentica o usuário real;
 //   - reaproveita getScopedMilitares para respeitar o escopo de acesso;
-//   - considera apenas 1º/2º/3º Sargento ativos;
+//   - lista sargentos ou oficiais e aspirantes conforme o modelo;
 //   - elogios e cursos: publicações do período (data de publicação);
 //   - punições: somente do período e aplicadas quando já era sargento BM;
 //   - deduplica atos repetidos por importações em lotes distintos.
@@ -78,8 +82,8 @@ function abreviarPosto(posto) {
   return ABREVIATURAS_POSTO[valor] || valor.toUpperCase();
 }
 
-function montarIdentificacao(militar) {
-  const posto = abreviarPosto(militar?.posto_graduacao);
+function montarIdentificacao(militar, oficiais = false) {
+  const posto = oficiais ? abreviarPostoOficial(militar?.posto_graduacao) : abreviarPosto(militar?.posto_graduacao);
   const quadro = String(militar?.quadro || '').trim().replace(/\./g, '');
   const nome = String(militar?.nome_completo || '').trim();
   return [posto, quadro, nome].filter(Boolean).join(' ');
@@ -169,6 +173,70 @@ function textoOuNaoHouve(entradas = []) {
   return textos.length ? textos : ['NÃO HOUVE'];
 }
 
+function listarUnidades(militares) {
+  return [...new Set(militares.flatMap((militar) => [
+    String(militar.estrutura_nome || '').trim(),
+    String(militar.lotacao || '').trim(),
+  ]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+}
+
+function atividadeValida(militar) {
+  return militar && !militar.merged_into_id && militar.status_cadastro !== 'Inativo';
+}
+
+async function montarFolhasDosOficiais(base44, periodo, dataEmissao) {
+  const militares = [];
+  for (let offset = 0; ; ) {
+    const resposta = await base44.functions.invoke('getScopedMilitares', {
+      postoGraduacaoFiltros: POSTOS_CONSULTA_OFICIAIS,
+      limit: 500,
+      offset,
+    });
+    const dados = resposta?.data ?? resposta ?? {};
+    if (dados.error) return Response.json({ error: dados.error }, { status: 403 });
+    const pagina = dados.militares || [];
+    militares.push(...pagina.filter(atividadeValida));
+    if (!dados.meta?.hasMore || !pagina.length) break;
+    offset += pagina.length;
+  }
+
+  const { registrosPorMilitar, punicoesPorMilitar } = await buscarAtosParaOficiais(
+    base44.asServiceRole.entities, militares, periodo, dataEmissao,
+  );
+  const folhas = militares.map((militar) => {
+    const id = String(militar.id);
+    const secoes = montarSecoesOficiais(
+      id, registrosPorMilitar.get(id) || [], punicoesPorMilitar.get(id) || [], periodo, dataEmissao,
+    );
+    return {
+      id,
+      modelo: 'oficiais',
+      militar: {
+        id,
+        nome_completo: militar.nome_completo || '',
+        posto_graduacao: militar.posto_graduacao || '',
+        quadro: militar.quadro || '',
+        matricula: militar.matricula_atual || militar.matricula || '',
+        estrutura_nome: militar.estrutura_nome || '',
+        lotacao: militar.lotacao || '',
+      },
+      identificacao: montarIdentificacao(militar, true),
+      unidade: resolverUnidade(militar),
+      ...secoes,
+      totais: {
+        trabalhos: secoes.trabalhosProfissionais.length,
+        punicoes: secoes.punicoes.length,
+        elogios: secoes.elogios.length,
+        cursos: secoes.cursosExtensao.length,
+      },
+    };
+  });
+  folhas.sort((a, b) => a.unidade.localeCompare(b.unidade, 'pt-BR')
+    || ordemPostoOficial(a.militar.posto_graduacao) - ordemPostoOficial(b.militar.posto_graduacao)
+    || a.militar.nome_completo.localeCompare(b.militar.nome_completo, 'pt-BR'));
+  return Response.json({ publico: 'oficiais', periodo, folhas, unidades: listarUnidades(militares) });
+}
+
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
@@ -184,6 +252,11 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const periodo = resolverPeriodo(semestre, ano);
+    if (body?.publico === 'oficiais') {
+      const dataEmissao = normalizarDataPublicacao(body.dataEmissao) ||
+        new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Campo_Grande' });
+      return await montarFolhasDosOficiais(base44, periodo, dataEmissao);
+    }
 
     const respostaMilitares = await base44.functions.invoke('getScopedMilitares', {
       postoGraduacaoFiltros: POSTOS_SARGENTO,
@@ -195,9 +268,7 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: dadosMilitares.error }, { status: 403 });
     }
 
-    const militares = (dadosMilitares.militares || []).filter((militar) => (
-      militar && !militar.merged_into_id && militar.status_cadastro !== 'Inativo'
-    ));
+    const militares = (dadosMilitares.militares || []).filter(atividadeValida);
 
     const idsMilitares = new Set(militares.map((militar) => militar.id));
 
@@ -275,12 +346,7 @@ export default async function (req: Request): Promise<Response> {
       };
     });
 
-    const unidades = Array.from(new Set(
-      militares.flatMap((militar) => [
-        String(militar.estrutura_nome || '').trim(),
-        String(militar.lotacao || '').trim(),
-      ]).filter(Boolean),
-    )).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const unidades = listarUnidades(militares);
 
     folhas.sort((a, b) => {
       const unidade = String(a.unidade).localeCompare(String(b.unidade), 'pt-BR');

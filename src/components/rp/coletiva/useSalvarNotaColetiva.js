@@ -17,7 +17,7 @@ export default function useSalvarNotaColetiva(onSuccess) {
       return excluir ? excluirEscopado('PublicacaoExOfficio', id) : id ? atualizarEscopado('PublicacaoExOfficio', id, data) : criarEscopado('PublicacaoExOfficio', data);
     },
     onSuccess: async result => {
-      await queryClient.invalidateQueries({ predicate: q => /publicac|registros-militar|registro-rp|militar-timeline|folha-alteracoes/.test(String(q.queryKey[0])) });
+      await queryClient.invalidateQueries({ predicate: q => /publicac|registros-militar|registro-rp|militar-timeline|folha-alteracoes|folha-alteracao-promocao/.test(String(q.queryKey[0])) });
       onSuccess(result);
     },
   });
