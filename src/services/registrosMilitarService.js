@@ -33,8 +33,10 @@ function normalizarRegistro(registro, origemFonte) {
 
 export { vinculaRegistroAoMilitar };
 
-export async function listarRegistrosMilitar() {
-  const response = await base44.functions.invoke('registrosMilitarGateway', { action: 'LIST' });
+export async function listarRegistrosMilitar(militarId) {
+  const response = typeof militarId === 'string' && militarId
+    ? await base44.functions.invoke('registrosMilitarGateway', { action: 'LIST', militarId })
+    : await base44.functions.invoke('registrosMilitarGateway', { action: 'LIST' });
   const body = response?.data ?? response ?? {};
   if (body?.error) throw new Error(body.error);
   const data = body?.data ?? body;

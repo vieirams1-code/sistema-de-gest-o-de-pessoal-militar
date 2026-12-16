@@ -112,6 +112,15 @@
     "curso_nome": {
       "type": "string"
     },
+    "folha_oficiais_classificacao": {
+      "type": "string",
+      "enum": ["automatico", "trabalho_profissional", "punicao", "elogio_bravura", "elogio_meritorio", "curso", "fora_da_folha"],
+      "description": "Enquadramento do ato na Folha de Alteração de Oficiais."
+    },
+    "folha_oficiais_posto_punicao": {
+      "type": "string",
+      "description": "Posto ou graduação em que a punição foi aplicada, conforme o ato publicado."
+    },
     "curso_local": {
       "type": "string"
     },

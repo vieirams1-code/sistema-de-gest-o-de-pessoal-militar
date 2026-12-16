@@ -107,6 +107,19 @@ async function listarRegistrosEscopados(base44: any, entityName: string, militar
   return out;
 }
 
+async function listarRegistrosDoMilitar(base44: any, entityName: string, militarId: string) {
+  const filtro = entityName === 'PublicacaoExOfficio'
+    ? filtroMilitaresPublicacao([militarId])
+    : { militar_id: militarId };
+  const registros: any[] = [];
+  const limite = 250;
+  for (let offset = 0; ; offset += limite) {
+    const pagina = await base44.asServiceRole.entities[entityName].filter(filtro, 'id', limite, offset);
+    registros.push(...pagina);
+    if (pagina.length < limite) return registros;
+  }
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -128,9 +141,16 @@ Deno.serve(async (req) => {
       const militarIds = authz?.isAdmin === true || authz?.hasGlobalScope === true
         ? null
         : await listarMilitarIdsDoEscopo(base44, authz?.acessos || []);
+      const militarId = typeof body.militarId === 'string' ? body.militarId.trim() : '';
+      if (militarId && militarIds !== null && !militarIds.includes(militarId)) {
+        return erro(403, 'Militar fora do escopo organizacional autorizado.');
+      }
+      const listar = (entidade: string) => militarId
+        ? listarRegistrosDoMilitar(base44, entidade, militarId)
+        : listarRegistrosEscopados(base44, entidade, militarIds);
       const [registrosLivro, publicacoesExOfficio] = await Promise.all([
-        listarRegistrosEscopados(base44, 'RegistroLivro', militarIds),
-        listarRegistrosEscopados(base44, 'PublicacaoExOfficio', militarIds),
+        listar('RegistroLivro'),
+        listar('PublicacaoExOfficio'),
       ]);
       return Response.json({
         data: {
