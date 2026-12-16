@@ -13,7 +13,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem } from '@/components/ui/command';
 import FolhaAlteracoesDocumento from '@/components/folha-alteracoes/FolhaAlteracoesDocumento';
 import { agruparHistoricoPorAnoMes, montarHistoricoFolhaAlteracoes } from '@/components/folha-alteracoes/folhaAlteracoesHistorico';
-import { montarHistoricoFolhaOficiais, montarPeriodoSemestreOficiais, postoContaComoOficial } from '@/components/folha-alteracoes/folhaOficiais';
 import { abreviarPostoGraduacao, montarLinhaAssinatura } from '@/components/folha-alteracoes/postoGraduacao';
 import { carregarMilitaresComMatriculas, filtrarMilitaresOperacionais, getLotacaoAtualMilitar, militarCorrespondeBusca, resolverMatriculaAtual } from '@/services/matriculaMilitarViewService';
 import { listarRegistrosMilitar } from '@/services/registrosMilitarService';
@@ -226,10 +225,6 @@ export default function FolhaAlteracoes() {
 
   const [filtroMilitarId, setFiltroMilitarId] = useState('');
   const [tipoPeriodo, setTipoPeriodo] = useState(TIPOS_PERIODO.DATAS_COMPLETAS);
-  const [usarModeloGeral, setUsarModeloGeral] = useState(false);
-  const [anoSemestre, setAnoSemestre] = useState(() => new Date().getFullYear().toString());
-  const [semestre, setSemestre] = useState(() => new Date().getMonth() < 6 ? '1' : '2');
-  const [dataEmissao, setDataEmissao] = useState(() => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Campo_Grande' }));
   const [dataInicial, setDataInicial] = useState('');
   const [dataFinal, setDataFinal] = useState('');
   const [mesInicial, setMesInicial] = useState('');
@@ -358,30 +353,16 @@ export default function FolhaAlteracoes() {
     };
   }, [tipoPeriodo, periodoConvertidoMesAno, dataInicial, dataFinal]);
 
-  const podeEmitirOficiais = postoContaComoOficial(militarSelecionado?.posto_graduacao);
-  const modeloOficiais = podeEmitirOficiais && !usarModeloGeral;
-  const periodoOficiais = montarPeriodoSemestreOficiais(anoSemestre, semestre);
-  const periodoValido = modeloOficiais ? periodoOficiais.valido && Boolean(dataEmissao) : periodoEfetivo.valido;
+  const periodoValido = periodoEfetivo.valido;
 
-  const { data: fluxoHistorico = { eventos: [] }, isLoading: loadingHistorico, isError: erroHistorico } = useQuery({
-    queryKey: ['folha-alteracoes-historico', previa?.militar?.id, previa?.periodo?.dataInicial, previa?.periodo?.dataFinal, previa?.oficiais, previa?.dataEmissao, previa?.geradoEm],
+  const { data: fluxoHistorico = { eventos: [], metricas: null }, isLoading: loadingHistorico } = useQuery({
+    queryKey: ['folha-alteracoes-historico', previa?.militar?.id, previa?.periodo?.dataInicial, previa?.periodo?.dataFinal, previa?.geradoEm],
     queryFn: async () => {
       if (!previa?.militar?.id || !previa?.periodo?.dataInicial || !previa?.periodo?.dataFinal) return { eventos: [], metricas: null };
 
       const militarId = previa.militar.id;
       const inicioPeriodo = previa.periodo.dataInicial;
       const fimPeriodo = previa.periodo.dataFinal;
-
-      if (previa.oficiais) {
-        const registros = await listarRegistrosMilitar(militarId);
-        return { oficiais: montarHistoricoFolhaOficiais({
-          registros,
-          militar: previa.militar,
-          dataInicial: inicioPeriodo,
-          dataFinal: fimPeriodo,
-          dataEmissao: previa.dataEmissao,
-        }) };
-      }
 
       const [registrosMilitar, atestados] = await Promise.all([
         listarRegistrosMilitar(),
@@ -403,7 +384,7 @@ export default function FolhaAlteracoes() {
   });
 
   const historicoPorAnoMes = useMemo(() => {
-    if (previa?.oficiais || !previa?.periodo?.dataInicial || !previa?.periodo?.dataFinal) return [];
+    if (!previa?.periodo?.dataInicial || !previa?.periodo?.dataFinal) return [];
     const historicoAgrupado = agruparHistoricoPorAnoMes(fluxoHistorico.eventos, previa.periodo.dataInicial, previa.periodo.dataFinal);
 
     const eventosAgrupados = historicoAgrupado.flatMap(ano =>
@@ -426,9 +407,12 @@ export default function FolhaAlteracoes() {
 
     setPrevia({
       militar: militarSelecionado,
-      periodo: modeloOficiais ? periodoOficiais : periodoEfetivo,
-      oficiais: modeloOficiais,
-      dataEmissao: modeloOficiais ? dataEmissao : '',
+      periodo: {
+        dataInicial: periodoEfetivo.dataInicial,
+        dataFinal: periodoEfetivo.dataFinal,
+        tipo: periodoEfetivo.tipo,
+        descricaoSelecao: periodoEfetivo.descricaoSelecao,
+      },
       geradoEm: new Date().toISOString(),
     });
   };
@@ -441,12 +425,8 @@ export default function FolhaAlteracoes() {
     window.print();
   };
 
-  const localFechamento = previa?.oficiais
-    ? limparCampoTexto(previa.militar.cidade_lotacao)
-    : obterLocalFechamento(previa?.militar);
-  const dataFechamento = formatarDataExtensa(previa?.dataEmissao || previa?.periodo?.dataFinal || previa?.geradoEm);
-  const historicoOficiais = fluxoHistorico.oficiais;
-  const impressaoBloqueada = previa?.oficiais && (loadingHistorico || erroHistorico || !historicoOficiais);
+  const localFechamento = obterLocalFechamento(previa?.militar);
+  const dataFechamento = formatarDataExtensa(previa?.periodo?.dataFinal || previa?.geradoEm);
   const signatarioSelecionado = useMemo(
     () => militaresOrdenados.find((militar) => militar.id === impressaoConfig.signatarioId) || null,
     [militaresOrdenados, impressaoConfig.signatarioId]
@@ -533,14 +513,6 @@ export default function FolhaAlteracoes() {
             padding: 0 !important;
             margin: 0 0 4mm 0 !important;
             box-shadow: none !important;
-          }
-
-          .print-only-document .fa-doc-oficiais {
-            font-family: Arial, sans-serif;
-          }
-
-          .print-only-document .fa-doc-oficiais footer {
-            break-inside: avoid-page;
           }
 
           .print-only-document .doc-title {
@@ -772,8 +744,6 @@ export default function FolhaAlteracoes() {
                             value={`${montarLinhaPrincipalMilitar(militar)} ${obterNomeGuerraMilitar(militar)}`}
                             onSelect={() => {
                               setFiltroMilitarId(militar.id);
-                              setUsarModeloGeral(false);
-                              setPrevia(null);
                               setMilitarPopoverOpen(false);
                               setBuscaMilitar('');
                             }}
@@ -791,48 +761,6 @@ export default function FolhaAlteracoes() {
                 </Popover>
               </div>
 
-              {podeEmitirOficiais && (
-                <div className="space-y-2">
-                  <Label>Modelo da folha</Label>
-                  <Select value={modeloOficiais ? 'oficiais' : 'geral'} onValueChange={(modelo) => {
-                    setUsarModeloGeral(modelo === 'geral');
-                    setPrevia(null);
-                  }}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="oficiais">Oficiais</SelectItem>
-                      <SelectItem value="geral">Folha geral</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-              {modeloOficiais ? (
-                <>
-                  <div className="space-y-2">
-                    <Label>Semestre</Label>
-                    <Select value={semestre} onValueChange={setSemestre}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1º semestre</SelectItem>
-                        <SelectItem value="2">2º semestre</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Ano</Label>
-                    <Select value={anoSemestre} onValueChange={setAnoSemestre}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {anosDisponiveis.map((ano) => <SelectItem key={ano} value={String(ano)}>{ano}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="folha-data-emissao">Data de emissão</Label>
-                    <Input id="folha-data-emissao" type="date" value={dataEmissao} onChange={(event) => setDataEmissao(event.target.value)} />
-                  </div>
-                </>
-              ) : <>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-700">Tipo de período</label>
                 <Select value={tipoPeriodo} onValueChange={setTipoPeriodo}>
@@ -926,7 +854,6 @@ export default function FolhaAlteracoes() {
                 </>
               )}
 
-              </>}
               <div className="flex items-end">
                 <Button
                   className="w-full bg-[#1e3a5f] hover:bg-[#2d4a6f]"
@@ -939,15 +866,15 @@ export default function FolhaAlteracoes() {
               </div>
             </div>
 
-            {!modeloOficiais && tipoPeriodo === TIPOS_PERIODO.DATAS_COMPLETAS && !!dataInicial && !!dataFinal && dataInicial > dataFinal && (
+            {tipoPeriodo === TIPOS_PERIODO.DATAS_COMPLETAS && !!dataInicial && !!dataFinal && dataInicial > dataFinal && (
               <p className="text-sm text-red-600">A data inicial não pode ser maior que a data final.</p>
             )}
 
-            {!modeloOficiais && tipoPeriodo === TIPOS_PERIODO.MES_ANO && !!mesInicial && !!anoInicial && !!mesFinal && !!anoFinal && !periodoConvertidoMesAno.valido && (
+            {tipoPeriodo === TIPOS_PERIODO.MES_ANO && !!mesInicial && !!anoInicial && !!mesFinal && !!anoFinal && !periodoConvertidoMesAno.valido && (
               <p className="text-sm text-red-600">O mês/ano inicial não pode ser maior que o mês/ano final.</p>
             )}
 
-            {!modeloOficiais && tipoPeriodo === TIPOS_PERIODO.MES_ANO && periodoConvertidoMesAno.valido && (
+            {tipoPeriodo === TIPOS_PERIODO.MES_ANO && periodoConvertidoMesAno.valido && (
               <p className="text-xs text-slate-500">
                 Período convertido automaticamente: {formatarData(periodoConvertidoMesAno.dataInicial)} a {formatarData(periodoConvertidoMesAno.dataFinal)}.
               </p>
@@ -965,7 +892,6 @@ export default function FolhaAlteracoes() {
                 <Button
                   className="bg-[#1e3a5f] hover:bg-[#2d4a6f]"
                   onClick={handleImprimir}
-                  disabled={impressaoBloqueada}
                 >
                   <Printer className="w-4 h-4 mr-2" />
                   Imprimir
@@ -974,7 +900,6 @@ export default function FolhaAlteracoes() {
                   variant="outline"
                   className="border-[#1e3a5f] text-[#1e3a5f] hover:bg-[#1e3a5f]/5"
                   onClick={handleExportarPdf}
-                  disabled={impressaoBloqueada}
                 >
                   Exportar PDF
                 </Button>
@@ -983,22 +908,8 @@ export default function FolhaAlteracoes() {
                 </p>
               </div>
 
-              {historicoOficiais?.pendencias.length > 0 && (
-                <aside className="no-print rounded-md border p-3 text-sm">
-                  <h3 className="font-semibold">Publicações para conferir</h3>
-                  <ul className="mt-1 list-disc space-y-1 pl-5">
-                    {historicoOficiais.pendencias.map(({ registro, motivo }, index) => (
-                      <li key={`${registro.origem_fonte}-${registro.id}-${index}`}>
-                        {registro.tipo_registro || registro.tipo} {registro.numero_bg || registro.doems_edicao_numero} · {motivo}
-                      </li>
-                    ))}
-                  </ul>
-                </aside>
-              )}
               <FolhaAlteracoesDocumento
                 previa={previa}
-                historicoOficiais={historicoOficiais}
-                erroHistorico={erroHistorico}
                 historicoPorAnoMes={historicoPorAnoMes}
                 loadingHistorico={loadingHistorico}
                 localFechamento={localFechamento}
@@ -1015,11 +926,10 @@ export default function FolhaAlteracoes() {
           </Card>
         )}
 
-        {previa && !impressaoBloqueada && (
+        {previa && (
           <section className="print-only-document">
             <FolhaAlteracoesDocumento
               previa={previa}
-              historicoOficiais={historicoOficiais}
               historicoPorAnoMes={historicoPorAnoMes}
               loadingHistorico={loadingHistorico}
               localFechamento={localFechamento}
