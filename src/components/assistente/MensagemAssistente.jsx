@@ -3,11 +3,15 @@ import { AlertTriangle, Paperclip } from 'lucide-react';
 import MascoteAvatar from '@/components/assistente/MascoteAvatar';
 import TabelaResultadoAssistente from '@/components/assistente/TabelaResultadoAssistente';
 
-export default function MensagemAssistente({ mensagem }) {
+export default function MensagemAssistente({ mensagem, expandida = false }) {
   if (mensagem.autor === 'usuario') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-[#1e3a5f] px-3.5 py-2 text-sm text-white shadow-sm">
+        <div
+          className={`rounded-2xl rounded-br-sm bg-[#1e3a5f] text-white shadow-sm ${
+            expandida ? 'max-w-[80%] px-4 py-2.5 text-[15px] leading-relaxed' : 'max-w-[85%] px-3.5 py-2 text-sm'
+          }`}
+        >
           <p className="whitespace-pre-line">{mensagem.texto}</p>
           {mensagem.anexos?.length > 0 && (
             <ul className="mt-2 space-y-1 border-t border-white/20 pt-2">
@@ -18,6 +22,39 @@ export default function MensagemAssistente({ mensagem }) {
                 </li>
               ))}
             </ul>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (expandida) {
+    return (
+      <div className="flex items-start gap-3">
+        <div className="mt-0.5 shrink-0 rounded-full border border-amber-200 bg-amber-50 p-1">
+          <MascoteAvatar size={32} pensando={mensagem.pensando} />
+        </div>
+        <div className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-[15px] leading-7 text-slate-800 shadow-sm">
+          {mensagem.pensando ? (
+            <span className="flex items-center gap-2 text-sm text-slate-500">
+              Verificando os bancos de dados
+              <span className="flex gap-1">
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:0ms]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:120ms]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-slate-400 [animation-delay:240ms]" />
+              </span>
+            </span>
+          ) : (
+            <>
+              <p className="whitespace-pre-line">{mensagem.texto}</p>
+              {mensagem.erro && (
+                <p className="mt-2 flex items-start gap-1.5 text-sm text-red-600">
+                  <AlertTriangle className="mt-1 h-4 w-4 shrink-0" />
+                  {mensagem.erro}
+                </p>
+              )}
+              {mensagem.resultado && <TabelaResultadoAssistente resultado={mensagem.resultado} />}
+            </>
           )}
         </div>
       </div>

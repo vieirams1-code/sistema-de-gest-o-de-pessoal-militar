@@ -20,6 +20,7 @@ import DescontosFerias from '@/pages/DescontosFerias';
 import InativacaoPeriodoLote from '@/pages/InativacaoPeriodoLote';
 import SaneamentoCadastral from '@/pages/SaneamentoCadastral';
 import PortalApp from '@/portal/PortalApp';
+import Chamas from '@/pages/Chamas';
 import { getPageAccessPolicy } from '@/config/pageAccessPolicy';
 
 const { Pages, Layout } = pagesConfig;
@@ -190,7 +191,7 @@ const LayoutWrapper = ({ children, currentPageName }) => Layout ?
   <Layout currentPageName={currentPageName}>{children}</Layout>
   : <>{children}</>;
 
-const AuthenticatedAppWrapper = ({ children, currentPageName }) => {
+const AuthenticatedAppWrapper = ({ children, currentPageName, semLayout = false }) => {
   const { isAuthenticated, isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
 
   // Show loading spinner while checking app public settings or auth
@@ -218,6 +219,8 @@ const AuthenticatedAppWrapper = ({ children, currentPageName }) => {
     navigateToLogin();
     return null;
   }
+
+  if (semLayout) return <>{children}</>;
 
   return (
     <LayoutWrapper currentPageName={currentPageName}>
@@ -404,6 +407,15 @@ function App() {
                   >
                     <FolhaAlteracaoPromocao />
                   </RequireAction>
+                </AuthenticatedAppWrapper>
+              }
+            />
+            {/* Assistente Sd BM Chamas em página inteira (aberto em nova aba) */}
+            <Route
+              path="/Chamas"
+              element={
+                <AuthenticatedAppWrapper currentPageName="Chamas" semLayout>
+                  <Chamas />
                 </AuthenticatedAppWrapper>
               }
             />
