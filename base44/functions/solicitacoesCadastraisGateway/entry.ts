@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { propagarPostoMilitar } from '../../shared/propagacaoPostoMilitar.ts';
 
 const HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -204,6 +205,13 @@ async function decidirUma(base44: any, authz: any, payload: any, user: any) {
       sol.militar_id,
       atualizacaoMilitar,
     );
+    if (atualizacaoMilitar.posto_graduacao || atualizacaoMilitar.quadro) {
+      await propagarPostoMilitar(base44, {
+        militarId: sol.militar_id,
+        posto: texto(militarAtualizado?.posto_graduacao),
+        quadro: texto(militarAtualizado?.quadro),
+      });
+    }
   }
 
   return json({ ok: true, solicitacao, militar_atualizado: militarAtualizado });
@@ -310,6 +318,13 @@ async function decidirLote(base44: any, authz: any, payload: any, user: any) {
   let militarAtualizado: any = null;
   if (decisao === 'Aprovada' && Object.keys(updateMilitar).length > 1) {
     militarAtualizado = await base44.asServiceRole.entities.Militar.update(militarId, updateMilitar);
+    if (updateMilitar.posto_graduacao || updateMilitar.quadro) {
+      await propagarPostoMilitar(base44, {
+        militarId,
+        posto: texto(militarAtualizado?.posto_graduacao),
+        quadro: texto(militarAtualizado?.quadro),
+      });
+    }
   }
 
   return json({ ok: true, solicitacoes: atualizadas, militar_atualizado: militarAtualizado });

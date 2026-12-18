@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { propagarPostoMilitar } from '../../shared/propagacaoPostoMilitar.ts';
 
 const STATUS = {
   PENDENTE: 'PENDENTE',
@@ -228,7 +229,20 @@ async function updateMilitar(base44, militarId, payload, actor) {
     });
     throw Object.assign(new Error('Possível duplicidade identificada. Revise antes de atualizar o cadastro.'), { status: 409 });
   }
-  return base44.asServiceRole.entities.Militar.update(militarId, prepareMilitar({ ...current, ...payload, matricula: current.matricula }));
+  const atualizado = await base44.asServiceRole.entities.Militar.update(militarId, prepareMilitar({ ...current, ...payload, matricula: current.matricula }));
+
+  // Posto/graduação ou quadro alterados na ficha: replica nos snapshots operacionais
+  // (férias, atestados, JISO, escalas, procedimentos, conferências, etc.) para que
+  // listas, cards, documentos e a geração dos textos das notas usem o posto atual.
+  const postoAnterior = String(current.posto_graduacao || '').trim();
+  const postoNovo = String(atualizado?.posto_graduacao || '').trim();
+  const quadroAnterior = String(current.quadro || '').trim();
+  const quadroNovo = String(atualizado?.quadro || '').trim();
+  if (postoNovo && (postoAnterior !== postoNovo || quadroAnterior !== quadroNovo)) {
+    await propagarPostoMilitar(base44, { militarId, posto: postoNovo, quadro: quadroNovo });
+  }
+
+  return atualizado;
 }
 
 async function addMatricula(base44, { militarId, matricula, tipoMatricula, motivo, origemRegistro, dataInicio }) {
