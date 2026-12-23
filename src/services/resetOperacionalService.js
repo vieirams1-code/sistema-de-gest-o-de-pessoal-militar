@@ -23,7 +23,7 @@ const PRESERVAR_ENTIDADES = [
 
 const MODULOS_LIMPEZA = [
   { chave: 'pendencias', label: 'Pendências e disciplina', entidades: ['PendenciaComportamento', 'PunicaoDisciplinar'] },
-  { chave: 'ferias', label: 'Férias e créditos extraordinários', entidades: ['CreditoExtraFerias', 'Ferias', 'PeriodoAquisitivo', 'PlanoFerias'] },
+  { chave: 'ferias', label: 'Férias, ajustes, descontos e créditos extraordinários', entidades: ['AjusteSaldoFerias', 'DescontoFerias', 'CreditoExtraFerias', 'Ferias', 'PeriodoAquisitivo', 'PlanoFerias'] },
   { chave: 'publicacoes', label: 'Livro e publicações/RP', entidades: ['PublicacaoExOfficio', 'RegistroLivro'] },
   { chave: 'atestados', label: 'Atestados e JISO', entidades: ['JISO', 'Atestado'] },
   { chave: 'medalhas', label: 'Medalhas e impedimentos', entidades: ['ImpedimentoMedalha', 'Medalha'] },
@@ -36,6 +36,10 @@ const MODULOS_LIMPEZA = [
 const ORFAOS_RULES = [
   { entidade: 'Ferias', campo: 'militar_id', referencia: 'Militar' },
   { entidade: 'PeriodoAquisitivo', campo: 'militar_id', referencia: 'Militar' },
+  { entidade: 'AjusteSaldoFerias', campo: 'militar_id', referencia: 'Militar' },
+  { entidade: 'AjusteSaldoFerias', campo: 'periodo_aquisitivo_id', referencia: 'PeriodoAquisitivo' },
+  { entidade: 'DescontoFerias', campo: 'militar_id', referencia: 'Militar' },
+  { entidade: 'DescontoFerias', campo: 'periodo_aquisitivo_id', referencia: 'PeriodoAquisitivo' },
   { entidade: 'CreditoExtraFerias', campo: 'militar_id', referencia: 'Militar' },
   { entidade: 'RegistroLivro', campo: 'militar_id', referencia: 'Militar' },
   { entidade: 'PublicacaoExOfficio', campo: 'militar_id', referencia: 'Militar' },

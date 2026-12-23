@@ -1,6 +1,8 @@
 import React from 'react';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { calcularSaldoOperacionalPeriodoComTodosAjustes } from '@/services/saldoFeriasOperacionalService';
+import { isPeriodoDisponivelOperacional } from '@/services/periodosAquisitivosOperacionais';
 
 const STATUS_ELEGIVEIS = new Set(['Disponível', 'Previsto', 'Parcialmente Gozado', 'Pendente']);
 const LIMITE_DIAS_PERIODO = 8;
@@ -17,14 +19,25 @@ function calcularDescontados(periodoId, descontos = []) {
     .reduce((acc, d) => acc + Math.max(0, Number(d.dias) || 0), 0);
 }
 
-function calcularSaldoAtual(periodo) {
-  const direito = Number(periodo?.dias_direito ?? 30);
-  const gozados = Number(periodo?.dias_gozados ?? 0);
-  return Math.max(0, direito - gozados);
+function calcularSaldoAtual(periodo, ajustesSaldoFerias = [], ferias = []) {
+  const saldo = calcularSaldoOperacionalPeriodoComTodosAjustes({
+    periodo,
+    ajustes: ajustesSaldoFerias,
+    ferias,
+    incluirPendentes: true,
+  });
+  return Math.max(0, Number(saldo?.saldo_restante ?? 0));
 }
 
-export default function PeriodoAquisitivoSelector({ periodos = [], descontosExistentes = [], value, onChange }) {
-  const elegiveis = (periodos || []).filter((p) => !p?.inativo && STATUS_ELEGIVEIS.has(p?.status));
+export default function PeriodoAquisitivoSelector({
+  periodos = [],
+  descontosExistentes = [],
+  ajustesSaldoFerias = [],
+  ferias = [],
+  value,
+  onChange,
+}) {
+  const elegiveis = (periodos || []).filter((p) => isPeriodoDisponivelOperacional(p) && STATUS_ELEGIVEIS.has(p?.status));
 
   return (
     <div className="space-y-2">
@@ -41,8 +54,8 @@ export default function PeriodoAquisitivoSelector({ periodos = [], descontosExis
           )}
           {elegiveis.map((periodo) => {
             const descontados = calcularDescontados(periodo.id, descontosExistentes);
-            const saldo = calcularSaldoAtual(periodo);
-            const podeDescontar = Math.max(0, LIMITE_DIAS_PERIODO - descontados);
+            const saldo = calcularSaldoAtual(periodo, ajustesSaldoFerias, ferias);
+            const podeDescontar = Math.max(0, Math.min(LIMITE_DIAS_PERIODO - descontados, saldo));
             const intervalo = formatarIntervalo(periodo);
             return (
               <SelectItem key={periodo.id} value={periodo.id}>

@@ -9,8 +9,12 @@ function formatarDias(value) {
   return `${numero}d`;
 }
 
+function hasNumericValue(value) {
+  return value !== null && value !== undefined && value !== '' && typeof value !== 'boolean' && Number.isFinite(Number(value));
+}
+
 function temDadosMinimos(periodo) {
-  return Boolean(periodo?.id && Number.isFinite(Number(periodo?.dias_saldo)));
+  return Boolean(periodo?.id && hasNumericValue(periodo?.dias_saldo));
 }
 
 export default function DiagnosticoSaldoPeriodoBadge({

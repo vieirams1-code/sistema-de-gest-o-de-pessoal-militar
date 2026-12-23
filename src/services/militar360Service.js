@@ -24,6 +24,8 @@ export function montarMilitar360Bundle({
   pendencias = [],
   historicoPromocoes = [],
   periodosAquisitivos = [],
+  ajustesSaldoFerias = [],
+  ajustes = null,
   hoje = new Date()
 } = {}) {
   // Garantir que usamos historicoPromocoes se promocoes vier vazio
@@ -61,9 +63,11 @@ export function montarMilitar360Bundle({
   };
 
   // 4. Férias (via militarFeriasService)
+  const ajustesFeriasConsolidados = Array.isArray(ajustes) ? ajustes : ajustesSaldoFerias;
   const feriasConsolidadas = consolidarFerias({
     periodosAquisitivos,
     ferias,
+    ajustes: ajustesFeriasConsolidados,
     hoje
   });
   const feriasBundle = {

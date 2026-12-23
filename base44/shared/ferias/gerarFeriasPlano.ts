@@ -125,7 +125,22 @@ export async function gerarFeriasPlano({ base44, user, payload, acao, calcularRe
         const created = await entities.Ferias.create({ militar_id:op.militar_id, militar_nome:op.militar_nome, militar_posto:op.militar_posto, militar_matricula:op.militar_matricula, periodo_aquisitivo_id:item.periodo_id, periodo_aquisitivo_ref:item.periodo_ref, plano_ferias_id:item.plano_id, campanha_id:item.campanha_id, tipo:'Férias Regulares', status:'Prevista', data_inicio:p.data_inicio, data_fim:p.data_fim, data_retorno:p.data_retorno, dias:p.dias, dias_base:p.dias, fracionamento:item.parcelas.length > 1 ? `${p.etapa}ª Fração` : 'Integral' });
         ids.push(created.id);
       }
-      await entities.PeriodoAquisitivo.update(item.periodo_id, { dias_previstos:item.summary.dias_previstos_calculados + item.parcelas.reduce((s,p) => s+p.dias,0), dias_gozados:item.summary.dias_gozados_calculados, status:item.summary.dias_gozados_calculados > 0 ? 'Parcialmente Gozado' : 'Previsto' });
+      const diasParcelasGeradas = item.parcelas.reduce((s, p) => s + p.dias, 0);
+      const novosPrevistos = item.summary.dias_previstos_calculados + diasParcelasGeradas;
+      const novoSaldoRestante = item.summary.direito_liquido - (item.summary.dias_gozados_calculados + novosPrevistos);
+      await entities.PeriodoAquisitivo.update(item.periodo_id, {
+        dias_base: item.summary.dias_base,
+        dias_total: item.summary.direito_liquido,
+        direito_liquido: item.summary.direito_liquido,
+        creditos_ativos: item.summary.creditos_ativos,
+        debitos_ativos: item.summary.debitos_ativos,
+        dias_previstos: novosPrevistos,
+        dias_gozados: item.summary.dias_gozados_calculados,
+        dias_saldo: novoSaldoRestante,
+        saldo_disponivel: novoSaldoRestante,
+        saldo_restante: novoSaldoRestante,
+        status: item.summary.dias_gozados_calculados > 0 ? 'Parcialmente Gozado' : 'Previsto',
+      });
       await entities.OpcaoFeriasMilitar.update(op.id, { gerado_ferias_efetivas:true, data_geracao_ferias:new Date().toISOString(), ferias_ids_geradas:ids });
       geradas.push({ opcao_id:op.id, ferias_ids:ids });
       await registrarAuditoriaFerias(base44,user,'FERIAS_GERADAS_PLANO',{ ...op, plano_id:item.plano_id, opcao_id:op.id },{ ferias_ids:ids, parcelas:item.parcelas });

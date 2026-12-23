@@ -21,7 +21,7 @@ function toNumber(value, fallback = 0) {
 }
 
 function hasNumericValue(value) {
-  return Number.isFinite(Number(value));
+  return value !== null && value !== undefined && value !== '' && typeof value !== 'boolean' && Number.isFinite(Number(value));
 }
 
 function normalizarTexto(value) {
@@ -59,6 +59,10 @@ function normalizarReferenciaPeriodo(periodo = {}) {
 }
 
 function isFeriasDoPeriodo(ferias = {}, periodo = {}) {
+  const militarFeriasId = normalizarId(ferias?.militar_id);
+  const militarPeriodoId = normalizarId(periodo?.militar_id);
+  if (militarFeriasId && militarPeriodoId && militarFeriasId !== militarPeriodoId) return false;
+
   const feriasPeriodoId = normalizarId(ferias?.periodo_aquisitivo_id);
   const periodoId = normalizarId(periodo?.id);
 

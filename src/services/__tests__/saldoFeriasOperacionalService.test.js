@@ -32,4 +32,11 @@ describe('calcularSaldoOperacionalPeriodo', () => {
     assert.equal(32 <= saldo.saldo_restante, true);
     assert.equal(33 > saldo.saldo_restante, true);
   });
+
+  it('dias_direito null ou string vazia preserva base 30', () => {
+    const saldoNull = calcularSaldoOperacionalPeriodo({ periodo: { ...periodo, dias_direito: null }, ajustes: [], ferias: [] });
+    const saldoVazio = calcularSaldoOperacionalPeriodo({ periodo: { ...periodo, dias_direito: '' }, ajustes: [], ferias: [] });
+    assert.equal(saldoNull.dias_base, 30);
+    assert.equal(saldoVazio.dias_base, 30);
+  });
 });

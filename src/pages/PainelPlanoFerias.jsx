@@ -12,6 +12,7 @@ import {
 import { Button } from '@/components/ui/button';
 import ResumoCotasMensais from '@/components/ferias-portal/ResumoCotasMensais';
 import { useCurrentUser } from '@/components/auth/useCurrentUser';
+import { distribuirFracoesPorSaldo } from '@/components/ferias/distribuicaoFracoesFerias';
 
 const LISTA_MESES = [
   { val: '01', nome: 'Janeiro' },
@@ -1180,13 +1181,12 @@ export default function PainelPlanoFerias() {
           const op = militarModalAberto;
           const modalidade = op.modalidade || '2_ETAPAS_15';
           const numFracoes = modalidade === '1_ETAPA_30' || modalidade === 'CUSTOM' ? 1 : modalidade === '3_ETAPAS_10' ? 3 : 2;
-          const diasPorFracao = modalidade === 'CUSTOM'
-            ? [Math.max(1, Number(op.dias_direito || 0))]
-            : modalidade === '1_ETAPA_30'
-              ? [30]
-              : modalidade === '3_ETAPAS_10'
-                ? [10, 10, 10]
-                : [15, 15];
+          const diasDireitoOp = Math.max(1, Number(op.dias_direito || 30));
+          const diasPorFracao = modalidade === 'CUSTOM' || modalidade === '1_ETAPA_30'
+            ? [diasDireitoOp]
+            : modalidade === '3_ETAPAS_10'
+              ? distribuirFracoesPorSaldo(diasDireitoOp, 3)
+              : distribuirFracoesPorSaldo(diasDireitoOp, 2);
           const anoCampanhaModal = campanhaSelecionada?.ano_referencia || op.ano_referencia || (new Date().getFullYear() + 1);
 
           const mesOpcao1 = extrairMesDeDetalhes(op.opcao_1_detalhes, '01');

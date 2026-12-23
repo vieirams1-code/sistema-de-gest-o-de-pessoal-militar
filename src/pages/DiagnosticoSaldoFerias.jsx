@@ -48,12 +48,16 @@ function formatarDataBR(value) {
 }
 
 function isRegistroDoPeriodo(registro = {}, periodo = {}) {
+  const militarRegistroId = normalizarId(registro?.militar_id);
+  const militarPeriodoId = normalizarId(periodo?.militar_id);
+  if (militarRegistroId && militarPeriodoId && militarRegistroId !== militarPeriodoId) return false;
+
   const registroPeriodoId = normalizarId(registro?.periodo_aquisitivo_id);
   const periodoId = normalizarId(periodo?.id);
 
   if (registroPeriodoId) return Boolean(periodoId && registroPeriodoId === periodoId);
 
-  const registroRef = normalizarId(registro?.periodo_aquisitivo_ref);
+  const registroRef = normalizarId(registro?.periodo_aquisitivo_ref || registro?.ano_referencia);
   const periodoRef = normalizarReferenciaPeriodo(periodo);
   return Boolean(registroRef && periodoRef && registroRef === periodoRef);
 }

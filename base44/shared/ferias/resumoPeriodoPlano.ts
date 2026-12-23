@@ -6,6 +6,7 @@ export const STATUS_FERIAS_IMPACTO_PLANO = new Set(['Gozada', 'Prevista', 'Autor
 export const STATUS_FERIAS_PREVISAO_PLANO = new Set(['Prevista', 'Autorizada', 'Em Curso', 'Interrompida']);
 
 export function numeroSeguro(value: unknown, fallback = 0): number {
+  if (value === null || value === undefined || value === '' || typeof value === 'boolean') return fallback;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
@@ -40,6 +41,9 @@ export function feriasVinculadasAoPlano(ferias: any[] = [], planoId: unknown): a
 }
 
 export function feriasPertencePeriodoPlano(ferias: any, periodo: any): boolean {
+  const militarFerias = textoId(ferias?.militar_id);
+  const militarPeriodo = textoId(periodo?.militar_id);
+  if (militarFerias && militarPeriodo && militarFerias !== militarPeriodo) return false;
   const feriasPeriodoId = textoId(ferias?.periodo_aquisitivo_id);
   const periodoId = textoId(periodo?.id);
   if (feriasPeriodoId) return Boolean(periodoId && feriasPeriodoId === periodoId);
@@ -49,6 +53,9 @@ export function feriasPertencePeriodoPlano(ferias: any, periodo: any): boolean {
 }
 
 export function ajustePertencePeriodoPlano(ajuste: any, periodo: any): boolean {
+  const militarAjuste = textoId(ajuste?.militar_id);
+  const militarPeriodo = textoId(periodo?.militar_id);
+  if (militarAjuste && militarPeriodo && militarAjuste !== militarPeriodo) return false;
   const ajustePeriodoId = textoId(ajuste?.periodo_aquisitivo_id);
   const periodoId = textoId(periodo?.id);
   if (ajustePeriodoId) return Boolean(periodoId && ajustePeriodoId === periodoId);

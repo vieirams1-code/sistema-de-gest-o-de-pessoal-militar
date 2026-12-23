@@ -2110,6 +2110,7 @@ export default function Ferias() {
             ferias={familiaPanel.ferias}
             registrosLivro={registrosLivro}
             descontosFerias={descontosFerias}
+            ajustesSaldoFerias={ajustesSaldoFerias}
             onClose={() => setFamiliaPanel({ open: false, ferias: null })}
             modoAdmin={modoAdmin}
           />

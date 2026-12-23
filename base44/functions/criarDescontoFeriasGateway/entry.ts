@@ -17,7 +17,26 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 // =====================================================================
 
 const TIPO_INTERNO = 'Dispensa com Desconto em Férias';
+const STATUS_TRANSICAO_INDISPONIVEIS = new Set([
+  'CANCELADO_POR_TRANSICAO',
+  'MIGRADO_PARA_NOVA_CADEIA',
+  'RECLASSIFICADO_LEGADO_ATIVA',
+  'EXCLUIDO_DA_CADEIA',
+  'INATIVADO_POR_TRANSICAO',
+]);
 const normalizeEmail = (e) => String(e || '').trim().toLowerCase();
+const normalize = (v) => String(v ?? '').trim();
+
+function isPeriodoDisponivelOperacional(periodo = {}) {
+  if (!periodo) return false;
+  if (periodo.inativo === true || normalize(periodo.status) === 'Inativo') return false;
+  if (periodo.excluido_da_cadeia_designacao === true) return false;
+  if (periodo.cancelado_transicao_contrato_id) return false;
+  const statusTransicao = normalize(periodo.status_transicao_designacao).toUpperCase();
+  if (statusTransicao && STATUS_TRANSICAO_INDISPONIVEIS.has(statusTransicao)) return false;
+  if (periodo.origem_legado_designacao === true || periodo.legado_designacao === true) return false;
+  return true;
+}
 
 function calcStatusPublicacao({ numero_bg, data_bg, nota_para_bg }) {
   if (numero_bg && data_bg) return 'Publicado';
@@ -59,9 +78,10 @@ async function upsertAjusteDescontoFerias(base44, desconto, overrides = {}) {
     .filter({ entidade_origem: 'DescontoFerias', entidade_origem_id: desconto.id })
     .catch(() => []);
   const existente = (existentes || [])[0];
+  const nomeFormatado = [desconto.militar_posto, desconto.militar_nome].map(normalize).filter(Boolean).join(' ') || normalize(desconto.militar_nome);
   const data = {
     militar_id: desconto.militar_id || '',
-    militar_nome: desconto.militar_nome || '',
+    militar_nome: nomeFormatado,
     periodo_aquisitivo_id: desconto.periodo_aquisitivo_id || '',
     periodo_aquisitivo_ref: desconto.periodo_aquisitivo_ref || '',
     tipo: 'debito',
@@ -103,7 +123,7 @@ Deno.serve(async (req) => {
     const erros = [];
     if (!militarId) erros.push('militar_id é obrigatório.');
     if (!periodoAquisitivoId) erros.push('periodo_aquisitivo_id é obrigatório.');
-    if (!Number.isFinite(dias) || dias <= 0) erros.push('dias deve ser maior que 0.');
+    if (!Number.isInteger(dias) || dias <= 0) erros.push('dias deve ser um número inteiro maior que 0.');
     if (!dataInicio) erros.push('data_inicio é obrigatória.');
     if (erros.length) return Response.json({ error: erros.join(' ') }, { status: 400 });
 
@@ -115,6 +135,9 @@ Deno.serve(async (req) => {
     if (!periodo) return Response.json({ error: 'Período aquisitivo não encontrado.' }, { status: 404 });
     if (String(periodo.militar_id) !== militarId) {
       return Response.json({ error: 'Período aquisitivo não pertence ao militar informado.' }, { status: 400 });
+    }
+    if (!isPeriodoDisponivelOperacional(periodo)) {
+      return Response.json({ error: 'Não é permitido lançar desconto em período aquisitivo inativo, legado ou cancelado.' }, { status: 400 });
     }
 
     const militar = await base44.asServiceRole.entities.Militar.get(militarId).catch(() => null);

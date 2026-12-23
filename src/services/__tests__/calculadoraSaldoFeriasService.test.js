@@ -106,4 +106,34 @@ describe('calculadoraSaldoFeriasService', () => {
     assert.equal(isAjusteAtivo({ status: 'ativo' }), true);
     assert.equal(isAjustePendente({ status: 'pendente_publicacao' }), true);
   });
+
+  it('dias_direito null ou string vazia usa fallback 30 (não zera para 0)', () => {
+    assert.equal(calcularSaldoLiquidoPeriodo({ periodo: { ...periodo, dias_direito: null } }).dias_base, 30);
+    assert.equal(calcularSaldoLiquidoPeriodo({ periodo: { ...periodo, dias_direito: '' } }).dias_base, 30);
+  });
+
+  it('férias legada sem periodo_aquisitivo_id de OUTRO militar não contamina o saldo', () => {
+    const resultado = calcular({
+      ferias: [
+        { id: 'f-outro', militar_id: 'm2', periodo_aquisitivo_ref: '2025/2026', dias: 15, status: 'Gozada' },
+        { id: 'f-proprio', militar_id: 'm1', periodo_aquisitivo_ref: '2025/2026', dias: 10, status: 'Prevista' },
+      ],
+    });
+    assert.equal(resultado.dias_gozados_previstos, 10);
+    assert.equal(resultado.saldo_liquido, 20);
+  });
+
+  it('incluirPendentes abate somente descontos de férias pendentes de publicação', () => {
+    const resultado = calcularSaldoLiquidoPeriodo({
+      periodo,
+      incluirPendentes: true,
+      ajustes: [
+        { tipo: 'debito', dias: 5, status: 'pendente_publicacao', origem: 'desconto_ferias' },
+        { tipo: 'debito', dias: 3, status: 'pendente_publicacao', origem: 'manual' },
+      ],
+      ferias: [],
+    });
+    assert.equal(resultado.debitos_pendentes_dias, 5);
+    assert.equal(resultado.saldo_liquido, 25);
+  });
 });

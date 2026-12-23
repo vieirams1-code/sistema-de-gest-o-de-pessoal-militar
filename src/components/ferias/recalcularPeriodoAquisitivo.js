@@ -2,6 +2,23 @@ import { fetchScopedPeriodosAquisitivosBundle } from '@/services/getScopedPeriod
 import { calcularSaldoOperacionalPeriodoComTodosAjustes } from '@/services/saldoFeriasOperacionalService';
 import { atualizarEscopado } from '@/services/cudEscopadoClient';
 
+async function withRateLimitRetry(fn, { maxAttempts = 5, baseDelayMs = 600 } = {}) {
+  let lastError;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      const msg = String(err?.message || '');
+      const isRateLimit = msg.includes('Rate limit') || err?.status === 429 || err?.response?.status === 429;
+      if (!isRateLimit) throw err;
+      lastError = err;
+      const delay = baseDelayMs * Math.pow(2, attempt) + Math.random() * 200;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  throw lastError;
+}
+
 function parseDateOnly(date) {
   if (!date) return null;
   return new Date(`${date}T00:00:00`);
@@ -22,13 +39,16 @@ function isPeriodoVencido(periodo) {
 export function calcularStatusPeriodoAquisitivo({ periodo = {}, dias_previstos = 0, dias_gozados = 0, dias_saldo = 0 }) {
   if (periodo?.inativo || periodo?.status === 'Inativo') return 'Inativo';
 
+  if (dias_gozados > 0 && dias_previstos <= 0 && dias_saldo <= 0) return 'Gozado';
+
+  if (dias_gozados > 0 && (dias_previstos > 0 || dias_saldo > 0)) return 'Parcialmente Gozado';
+
   if (dias_previstos > 0 && dias_gozados <= 0) return 'Previsto';
 
-  if (dias_saldo <= 0) return 'Gozado';
-
-  if (dias_gozados > 0 && dias_saldo > 0) return 'Parcialmente Gozado';
-
   if (dias_gozados <= 0 && dias_previstos <= 0) {
+    if (dias_saldo <= 0) {
+      return isPeriodoVencido(periodo) ? 'Vencido' : 'Pendente';
+    }
     if (periodo?.status === 'Vencido' || isPeriodoVencido(periodo)) {
       return 'Vencido';
     }
@@ -47,8 +67,19 @@ export function montarPayloadRecalculoPeriodo(periodo = {}, ferias = [], ajustes
     dias_saldo: saldo.saldo_restante,
   });
 
+  // Mantém dias_direito intacto como base imutável do período; sincroniza apenas
+  // os campos derivados (dias_saldo, dias_total, dias_gozados, dias_previstos, status).
   return {
-    ...saldo,
+    dias_base: saldo.dias_base,
+    dias_total: saldo.direito_liquido,
+    dias_gozados: saldo.dias_gozados,
+    dias_previstos: saldo.dias_previstos,
+    dias_saldo: saldo.saldo_restante,
+    creditos_ativos: saldo.creditos_ativos,
+    debitos_ativos: saldo.debitos_ativos,
+    direito_liquido: saldo.direito_liquido,
+    saldo_disponivel: saldo.saldo_restante,
+    saldo_restante: saldo.saldo_restante,
     status,
   };
 }
@@ -69,7 +100,7 @@ function carregarPeriodosRelacionados({ periodoId, periodoRef, militarId, period
 }
 
 export async function recalcularPeriodoAquisitivoVinculado({ periodoId = null, periodoRef = null, militarId = null }) {
-  const bundle = await fetchScopedPeriodosAquisitivosBundle();
+  const bundle = await withRateLimitRetry(() => fetchScopedPeriodosAquisitivosBundle());
   const periodos = carregarPeriodosRelacionados({
     periodoId,
     periodoRef,

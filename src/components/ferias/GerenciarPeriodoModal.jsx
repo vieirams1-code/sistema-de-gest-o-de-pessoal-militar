@@ -107,7 +107,7 @@ function publicacaoDoPeriodo(publicacao = {}, { periodoId, periodoRef, militarId
   return Boolean(matchPeriodo || matchFerias || matchRegistro || matchRef);
 }
 
-function getVinculosResumo(periodo, registrosLivro = [], publicacoes = []) {
+function getVinculosResumo(periodo, registrosLivro = [], publicacoes = [], ajustesSaldoFerias = []) {
   const periodoId = normalizarTexto(periodo?.id);
   const periodoRef = normalizarTexto(periodo?.referencia);
   const militarId = normalizarTexto(periodo?.militar_id || periodo?.raw?.militar_id);
@@ -128,6 +128,18 @@ function getVinculosResumo(periodo, registrosLivro = [], publicacoes = []) {
   );
   const publicacaoVinculada = publicacoesDoPeriodo.length > 0;
 
+  const ajustesVinculados = (ajustesSaldoFerias || []).filter((ajuste) => {
+    const statusAj = normalizarTexto(ajuste?.status).toLowerCase();
+    if (!['ativo', 'pendente_publicacao', 'pendente'].includes(statusAj)) return false;
+    const ajMilitar = normalizarTexto(ajuste?.militar_id);
+    if (ajMilitar && militarId && ajMilitar !== militarId) return false;
+    const ajPeriodoId = normalizarTexto(ajuste?.periodo_aquisitivo_id);
+    if (periodoId && ajPeriodoId) return ajPeriodoId === periodoId;
+    const ajRef = normalizarTexto(ajuste?.periodo_aquisitivo_ref || ajuste?.ano_referencia);
+    return Boolean(periodoRef && ajRef && ajRef === periodoRef);
+  });
+  const ajustesSaldoVinculados = ajustesVinculados.length > 0;
+
   const vinculoAdministrativo = Boolean(
     periodo?.raw?.transicao_designacao_lote_id ||
     periodo?.raw?.transicao_designacao_contrato_id ||
@@ -136,7 +148,7 @@ function getVinculosResumo(periodo, registrosLivro = [], publicacoes = []) {
     periodo?.raw?.excluido_da_cadeia_designacao
   );
 
-  const bloqueioAdministrativo = livroVinculado || publicacaoVinculada || cadeiaAdministrativa || vinculoAdministrativo;
+  const bloqueioAdministrativo = livroVinculado || publicacaoVinculada || cadeiaAdministrativa || vinculoAdministrativo || ajustesSaldoVinculados;
   const estado = bloqueioAdministrativo
     ? ESTADO_SEGURANCA.BLOQUEIO_TOTAL
     : feriasVinculadas || usoOperacional
@@ -151,6 +163,8 @@ function getVinculosResumo(periodo, registrosLivro = [], publicacoes = []) {
     publicacaoVinculada,
     cadeiaAdministrativa,
     vinculoAdministrativo,
+    ajustesSaldoVinculados,
+    ajustesAtivosCount: ajustesVinculados.length,
     registrosLivroCount: registrosDoPeriodo.length,
     publicacoesCount: publicacoesDoPeriodo.length,
   };
@@ -160,6 +174,7 @@ export default function GerenciarPeriodoModal({
   periodo,
   registrosLivro,
   publicacoes,
+  ajustesSaldoFerias = [],
   saving,
   deleting,
   onOpenChange,
@@ -195,8 +210,8 @@ export default function GerenciarPeriodoModal({
   }, [periodo]);
 
   const vinculos = useMemo(
-    () => getVinculosResumo(periodo, registrosLivro, publicacoes),
-    [periodo, registrosLivro, publicacoes]
+    () => getVinculosResumo(periodo, registrosLivro, publicacoes, ajustesSaldoFerias),
+    [periodo, registrosLivro, publicacoes, ajustesSaldoFerias]
   );
 
   const hasManagementPermission = canEdit || canChangeStatus || canDelete;
@@ -211,6 +226,7 @@ export default function GerenciarPeriodoModal({
     if (vinculos.publicacaoVinculada) motivos.push(`Publicação Ex Officio (${vinculos.publicacoesCount})`);
     if (vinculos.cadeiaAdministrativa) motivos.push('cadeia administrativa de férias');
     if (vinculos.vinculoAdministrativo) motivos.push('vínculo administrativo');
+    if (vinculos.ajustesSaldoVinculados) motivos.push(`Ajustes de Saldo (${vinculos.ajustesAtivosCount})`);
     if (vinculos.usoOperacional) motivos.push('uso operacional do período');
     return motivos;
   }, [vinculos]);

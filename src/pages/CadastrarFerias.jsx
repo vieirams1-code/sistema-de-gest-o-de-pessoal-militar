@@ -163,7 +163,10 @@ export default function CadastrarFerias() {
   const [avisoVencimento, setAvisoVencimento] = useState(null);
   const [erroRegras, setErroRegras] = useState(null);
 
-  const periodoSelecionado = periodosAtivos.find((p) => p.id === formData.periodo_aquisitivo_id);
+  const periodoSelecionado = periodosAtivos.find((p) => p.id === formData.periodo_aquisitivo_id)
+    || (editId && formData.periodo_aquisitivo_ref
+      ? periodosExistentes.find((p) => p.ano_referencia === formData.periodo_aquisitivo_ref)
+      : null);
   const saldoOperacionalSelecionado = periodoSelecionado ? calcularSaldoOperacionalPeriodoComTodosAjustes({
     periodo: periodoSelecionado,
     ajustes: ajustesSaldoFerias,
@@ -174,6 +177,36 @@ export default function CadastrarFerias() {
   // Direito líquido operacional do período (dias_base + créditos - débitos), sem descontar as férias.
   const direitoOperacional = saldoOperacionalSelecionado?.direito_liquido ?? DIAS_BASE_PADRAO;
   const somaFracoes = somarFracoes(fracoes);
+
+  // Recalcula automaticamente a distribuição das frações quando o saldo operacional do período carrega ou muda no modo de criação.
+  useEffect(() => {
+    if (editId || !periodoSelecionado) return;
+    const qtdAtual = OPCOES_FRACOES[opcaoFracao]?.quantidade || 1;
+    const qtdEfetiva = totalOperacionalDisponivel >= qtdAtual ? qtdAtual : 1;
+    const novoOpcaoIdx = qtdEfetiva === qtdAtual ? opcaoFracao : 0;
+    if (novoOpcaoIdx !== opcaoFracao) {
+      setOpcaoFracao(0);
+    }
+    const idxDiff = qtdEfetiva > 1 ? (indiceDiferenca != null && indiceDiferenca < qtdEfetiva ? indiceDiferenca : qtdEfetiva - 1) : null;
+    if (qtdEfetiva > 1 && idxDiff !== indiceDiferenca) {
+      setIndiceDiferenca(idxDiff);
+    }
+    const diasDistribuidos = distribuirFracoesPorSaldo(totalOperacionalDisponivel, qtdEfetiva, idxDiff);
+    setFracoes((prev) => {
+      const mesmoTamanho = prev.length === diasDistribuidos.length;
+      const mesmosDias = mesmoTamanho && prev.every((item, i) => Number(item?.dias) === diasDistribuidos[i]);
+      if (mesmosDias) return prev;
+      return diasDistribuidos.map((d, i) => {
+        const inicio = prev[i]?.data_inicio || '';
+        return {
+          dias: d,
+          data_inicio: inicio,
+          data_fim: calcularFim(inicio, d),
+          data_retorno: calcularRetorno(inicio, d),
+        };
+      });
+    });
+  }, [editId, periodoSelecionado?.id, totalOperacionalDisponivel]);
 
   // Soma das férias válidas já existentes na família, excluindo o próprio registro em edição.
   const STATUS_FERIAS_COM_IMPACTO = ['Gozada', 'Prevista', 'Autorizada', 'Em Curso', 'Interrompida'];
@@ -224,21 +257,36 @@ export default function CadastrarFerias() {
       periodo_aquisitivo_id: periodoExistente?.id || ''
     }));
 
-    if (!editId && opcaoFracao === 0) {
-      setFracoes([{ dias: saldoUtilizavel, data_inicio: '', data_fim: '', data_retorno: '' }]);
+    if (!editId) {
+      const qtdAtual = OPCOES_FRACOES[opcaoFracao]?.quantidade || 1;
+      const qtdEfetiva = saldoUtilizavel >= qtdAtual ? qtdAtual : 1;
+      if (qtdEfetiva !== qtdAtual) setOpcaoFracao(0);
+      const idxDiff = qtdEfetiva > 1 ? qtdEfetiva - 1 : null;
+      setIndiceDiferenca(idxDiff);
+      const diasOpcao = distribuirFracoesPorSaldo(saldoUtilizavel, qtdEfetiva, idxDiff);
+      setFracoes(diasOpcao.map(d => ({ dias: d, data_inicio: '', data_fim: '', data_retorno: '' })));
     }
   };
 
-  // Verificar duplicidade de período
-  const periodosJaCadastrados = feriasExistentes
-    .filter(f => !editId || f.id !== editId)
-    .map(f => f.periodo_aquisitivo_ref);
+  // Verificar duplicidade de período sem saldo restante
+  const periodosSemSaldo = new Set(
+    periodosAtivos
+      .filter((p) => {
+        const saldoOp = calcularSaldoOperacionalPeriodoComTodosAjustes({
+          periodo: p,
+          ajustes: ajustesSaldoFerias,
+          ferias: feriasExistentes.filter((f) => !editId || f.id !== editId),
+        });
+        return saldoOp.saldo_restante <= 0;
+      })
+      .map((p) => p.ano_referencia)
+  );
 
-  // Usar somente os períodos ativos como opções
+  // Usar somente os períodos ativos com saldo restante > 0 (permite novas férias quando há saldo adicional/crédito ou fração restante)
   // Em modo de edição, inclui sempre o período atual da férias sendo editada
   const periodoAtualEdicao = editingFerias?.periodo_aquisitivo_ref;
   const opcaoAnos = periodosAtivos
-    .filter(p => !periodosJaCadastrados.includes(p.ano_referencia) || p.ano_referencia === periodoAtualEdicao)
+    .filter(p => !periodosSemSaldo.has(p.ano_referencia) || p.ano_referencia === periodoAtualEdicao)
     .map(p => p.ano_referencia)
     .filter(Boolean)
     .sort((a, b) => b.localeCompare(a));
@@ -373,9 +421,17 @@ export default function CadastrarFerias() {
       militarId: formData.militar_id,
     });
 
-    queryClient.invalidateQueries({ queryKey: ['ferias'] });
-    queryClient.invalidateQueries({ queryKey: ['periodos-aquisitivos'] });
-    queryClient.invalidateQueries({ queryKey: ['ajustes-saldo-ferias'] });
+    queryClient.invalidateQueries({
+      predicate: (query) => {
+        const key = String(query.queryKey?.[0] || '');
+        return key.includes('ferias')
+          || key.includes('periodos-aquisitivos')
+          || key.includes('ajustes-saldo-ferias')
+          || key.includes('pa-bundle')
+          || key.includes('ver-periodos')
+          || key.includes('ver-ferias');
+      },
+    });
     setLoading(false);
     navigate(createPageUrl('Ferias'));
   };
@@ -455,8 +511,8 @@ export default function CadastrarFerias() {
                         )}
                       </SelectContent>
                     </Select>
-                    {formData.periodo_aquisitivo_ref && periodosJaCadastrados.includes(formData.periodo_aquisitivo_ref) && (
-                      <p className="text-xs text-red-500">⚠ Já existe férias cadastradas para este período.</p>
+                    {formData.periodo_aquisitivo_ref && periodosSemSaldo.has(formData.periodo_aquisitivo_ref) && (
+                      <p className="text-xs text-red-500">⚠ Este período não possui saldo restante disponível.</p>
                     )}
                   </>
                 )}
@@ -471,12 +527,14 @@ export default function CadastrarFerias() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     {OPCOES_FRACOES.map((op, i) => {
                       const label = i === 0 ? `1 fração integral (${totalOperacionalDisponivel} dias)` : op.label;
+                      const disabledFracao = totalOperacionalDisponivel < op.quantidade;
                       return (
                         <button
                           key={i}
                           type="button"
+                          disabled={disabledFracao}
                           onClick={() => handleOpcaoFracao(i)}
-                          className={`p-3 rounded-lg border text-sm text-left transition-all ${opcaoFracao === i ? 'border-[#1e3a5f] bg-[#1e3a5f]/5 text-[#1e3a5f] font-medium' : 'border-slate-200 hover:border-slate-300'}`}
+                          className={`p-3 rounded-lg border text-sm text-left transition-all ${disabledFracao ? 'opacity-50 cursor-not-allowed bg-slate-50 border-slate-200 text-slate-400' : opcaoFracao === i ? 'border-[#1e3a5f] bg-[#1e3a5f]/5 text-[#1e3a5f] font-medium' : 'border-slate-200 hover:border-slate-300'}`}
                         >
                           {label}
                         </button>

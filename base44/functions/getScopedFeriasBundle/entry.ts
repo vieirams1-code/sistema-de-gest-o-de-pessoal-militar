@@ -266,7 +266,7 @@ function projetarPeriodoPublicacoes(periodo) {
 
 const CAMPOS_AJUSTE_SALDO_SUPORTE = [
   'id', 'militar_id', 'periodo_aquisitivo_id', 'periodo_aquisitivo_ref', 'ano_referencia',
-  'tipo', 'dias', 'status', 'created_date',
+  'tipo', 'dias', 'status', 'origem', 'motivo', 'created_date',
 ];
 const CAMPOS_PUBLICACAO_DESCONTO = [
   'id', 'tipo', 'numero_bg', 'data_bg', 'nota_para_bg', 'publicacao_referencia_id', 'status',
@@ -446,12 +446,22 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Acesso negado: é necessária a permissão de visualizar férias.', requiredPermission: 'visualizar_ferias' }, { status: 403 });
     }
     if (targetHasGlobalScope) {
+      const PAGINA_GLOBAL = 2000;
+      const listarPaginado = async (fetchPage, label) => {
+        const out = [];
+        for (let skip = 0; ; skip += PAGINA_GLOBAL) {
+          const rows = await fetchWithRetry(() => fetchPage(PAGINA_GLOBAL, skip), `${label}:${skip}`);
+          out.push(...(rows || []));
+          if (!rows || rows.length < PAGINA_GLOBAL) break;
+        }
+        return out;
+      };
       const [ferias, registrosLivro, ajustesSaldoFerias, descontosFeriasRaw] = await Promise.all([
-        fetchWithRetry(() => base44.asServiceRole.entities.Ferias.list('-data_inicio'), 'ferias.admin'),
-        fetchWithRetry(() => base44.asServiceRole.entities.RegistroLivro.list(), 'registroLivro.admin'),
-        fetchWithRetry(() => base44.asServiceRole.entities.AjusteSaldoFerias.list('-created_date'), 'ajusteSaldoFerias.admin'),
+        listarPaginado((limit, skip) => base44.asServiceRole.entities.Ferias.filter({}, '-data_inicio', limit, skip), 'ferias.admin'),
+        listarPaginado((limit, skip) => base44.asServiceRole.entities.RegistroLivro.filter({}, '-created_date', limit, skip), 'registroLivro.admin'),
+        listarPaginado((limit, skip) => base44.asServiceRole.entities.AjusteSaldoFerias.filter({}, '-created_date', limit, skip), 'ajusteSaldoFerias.admin'),
         includeDescontos
-          ? fetchWithRetry(() => base44.asServiceRole.entities.DescontoFerias.list('-created_date'), 'descontoFerias.admin')
+          ? listarPaginado((limit, skip) => base44.asServiceRole.entities.DescontoFerias.filter({}, '-created_date', limit, skip), 'descontoFerias.admin')
           : Promise.resolve([]),
       ]);
       const descontosFerias = includeDescontos

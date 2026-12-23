@@ -29,7 +29,9 @@ async function listarCompletoCampos(base44, entityName, sort, campos, label) {
   const out = [];
   for (let skip = 0; ; skip += PAGINA_LEITURA) {
     const rows = await fetchWithRetry(
-      () => base44.asServiceRole.entities[entityName].filter({}, sort, PAGINA_LEITURA, skip, campos),
+      () => (campos
+        ? base44.asServiceRole.entities[entityName].filter({}, sort, PAGINA_LEITURA, skip, campos)
+        : base44.asServiceRole.entities[entityName].filter({}, sort, PAGINA_LEITURA, skip)),
       `${label}:${skip}`,
     );
     out.push(...(rows || []));
@@ -157,11 +159,11 @@ const CAMPOS_CONTRATO_SUPORTE = [
   'gera_direito_ferias', 'regra_geracao_periodos', 'tipo_prazo_contrato',
 ];
 const CAMPOS_AJUSTE_SALDO_SUPORTE = [
-  'id', 'militar_id', 'periodo_aquisitivo_id', 'periodo_aquisitivo_ref', 'tipo', 'dias', 'status', 'created_date',
+  'id', 'militar_id', 'periodo_aquisitivo_id', 'periodo_aquisitivo_ref', 'tipo', 'dias', 'status', 'origem', 'created_date',
 ];
 const CAMPOS_AJUSTE_SALDO_DETALHADO = [
   ...CAMPOS_AJUSTE_SALDO_SUPORTE,
-  'militar_nome', 'motivo', 'origem', 'publicacao_id', 'entidade_origem', 'entidade_origem_id',
+  'militar_nome', 'motivo', 'publicacao_id', 'entidade_origem', 'entidade_origem_id',
   'observacoes', 'criado_por_email', 'cancelado_em', 'cancelado_por_email', 'motivo_cancelamento',
 ];
 const CAMPOS_TEXTO_REFERENCIA = [
@@ -236,6 +238,7 @@ Deno.serve(async (req) => {
     const incluirAjustesDetalhadosSolicitado = payload?.includeAjustesDetalhados === true;
     const acoesLeituraSuporte = [
       'visualizar_periodos_aquisitivos', 'visualizar_ferias', 'visualizar_plano_ferias', 'visualizar_creditos_ferias',
+      'visualizar_ajustes_saldo_ferias', 'criar_ajuste_saldo_ferias', 'cancelar_ajuste_saldo_ferias',
       'criar_ferias', 'editar_ferias', 'gerar_periodos_aquisitivos',
       'criar_credito_extra_ferias', 'cancelar_credito_extra_ferias',
     ];
@@ -250,13 +253,13 @@ Deno.serve(async (req) => {
       }, { status: 403 });
     }
     const podeVerAjustesDetalhados = authz?.isAdmin === true || (
-      authz?.modules?.ferias === true && authz?.actions?.visualizar_creditos_ferias === true
+      authz?.modules?.ferias === true && authz?.actions?.visualizar_ajustes_saldo_ferias === true
     );
     if (incluirAjustesDetalhadosSolicitado && !podeVerAjustesDetalhados) {
       return Response.json({
-        error: 'Acesso negado: detalhes de ajustes de saldo exigem visualizar créditos de férias.',
+        error: 'Acesso negado: detalhes de ajustes de saldo exigem visualizar ajustes de saldo de férias.',
         requiredModule: 'ferias',
-        requiredPermission: 'visualizar_creditos_ferias',
+        requiredPermission: 'visualizar_ajustes_saldo_ferias',
       }, { status: 403 });
     }
     const authUserEmail = normalizeEmail(authz?.authUserEmail || authUser.email);
@@ -270,7 +273,7 @@ Deno.serve(async (req) => {
     if (targetHasGlobalScope) {
       criteriosAplicados.add('global');
       const [paRes,mRes,matRes,fRes,rRes,pubRes,cdmRes,ajRes]=await Promise.allSettled([
-        fetchWithRetry(() => base44.asServiceRole.entities.PeriodoAquisitivo.list('-inicio_aquisitivo'),'periodos.admin'),
+        listarCompletoCampos(base44, 'PeriodoAquisitivo', '-inicio_aquisitivo', undefined, 'periodos.admin'),
         listarCompletoCampos(base44, 'Militar', '-created_date', CAMPOS_MILITAR_SUPORTE, 'militares.admin'),
         listarCompletoCampos(base44, 'MatriculaMilitar', '-created_date', CAMPOS_MATRICULA_SUPORTE, 'matriculas.admin'),
         listarCompletoCampos(base44, 'Ferias', '-data_inicio', CAMPOS_FERIAS_SUPORTE, 'ferias.admin'),

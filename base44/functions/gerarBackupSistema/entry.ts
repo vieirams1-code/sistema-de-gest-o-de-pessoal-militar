@@ -20,7 +20,7 @@ import { zipSync, strToU8 } from 'npm:fflate@0.8.3';
 // Lista de entidades do sistema (definida estaticamente para garantir cobertura completa).
 const ENTIDADES_BACKUP = [
   'Militar', 'UsuarioAcesso', 'PerfilPermissao', 'PerfilPermissaoSnapshot', 'UsuarioPermissaoSnapshot',
-  'Ferias', 'PeriodoAquisitivo', 'CreditoExtraFerias', 'PlanoFerias', 'FeriasTag',
+  'Ferias', 'PeriodoAquisitivo', 'AjusteSaldoFerias', 'DescontoFerias', 'CreditoExtraFerias', 'PlanoFerias', 'FeriasTag',
   'Atestado', 'AtestadoEncaminhamento', 'JISO', 'PublicacaoJISO', 'Medico',
   'Punicao', 'PunicaoDisciplinar', 'HistoricoComportamento', 'PendenciaComportamento',
   'Medalha', 'TipoMedalha', 'ImpedimentoMedalha',

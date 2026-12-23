@@ -11,7 +11,7 @@ function toNumber(value, fallback = 0) {
 }
 
 function hasNumericValue(value) {
-  return Number.isFinite(Number(value));
+  return value !== null && value !== undefined && value !== '' && typeof value !== 'boolean' && Number.isFinite(Number(value));
 }
 
 function normalizarId(valor) {

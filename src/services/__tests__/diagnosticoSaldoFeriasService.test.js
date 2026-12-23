@@ -49,4 +49,17 @@ describe('diagnosticoSaldoFeriasService', () => {
     assert.equal(resultado.modelo_operacional.gozados_previstos, 10);
     assert.equal(resultado.diferenca, 0);
   });
+
+  it('detecta saldo_atual_sistema_indisponivel quando dias_saldo é null e ignora ajustes de outro militar', () => {
+    const resultado = compararSaldoPeriodo({
+      periodo: { ...periodo, dias_saldo: null },
+      ajustes: [
+        { id: 'a-outro', militar_id: 'm2', periodo_aquisitivo_ref: '2025/2026', tipo: 'debito', dias: 10, status: 'ativo' },
+      ],
+      ferias: [],
+    });
+    assert.ok(resultado.inconsistencias.includes('saldo_atual_sistema_indisponivel'));
+    assert.equal(resultado.modelo_operacional.debitos_ativos, 0);
+    assert.equal(resultado.modelo_operacional.saldo, 30);
+  });
 });

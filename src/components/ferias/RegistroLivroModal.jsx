@@ -506,22 +506,21 @@ export default function RegistroLivroModal({
     });
     const baseDiasOperacional = saldoOperacional.direito_liquido ?? obterDiasBase(periodoSaldo);
     const saldoUtilizavelPeriodo = saldoOperacional.saldo_restante ?? 0;
-    const baseDias = baseDiasOperacional;
+    const diasFeriasPrevistos = Number(ferias?.dias) > 0 ? Number(ferias.dias) : 0;
+    const baseDiasFracao = diasFeriasPrevistos > 0 ? diasFeriasPrevistos : baseDiasOperacional;
     const creditosSelecionados = (creditosExtra || []).filter((credito) => creditosSelecionadosIds.includes(credito.id));
-    const totaisGozo = calcularTotaisGozoComCreditos({
-      diasBase: baseDias,
-      creditos: creditosSelecionados,
-    });
     const dataRef = parseDate(dataRegistro);
 
     if (tipoRegistro === 'Saída Férias') {
-      const diasFeriasPrevistos = Number(ferias?.dias) > 0 ? Number(ferias.dias) : 0;
       const precisaAjusteDesconto = diasFeriasPrevistos > 0
         && diasFeriasPrevistos > saldoUtilizavelPeriodo
         && saldoUtilizavelPeriodo > 0;
-      const diasEfetivos = precisaAjusteDesconto
-        ? saldoUtilizavelPeriodo
-        : totaisGozo.dias_totais_gozo;
+      const diasBaseGozo = precisaAjusteDesconto ? saldoUtilizavelPeriodo : baseDiasFracao;
+      const totaisGozo = calcularTotaisGozoComCreditos({
+        diasBase: diasBaseGozo,
+        creditos: creditosSelecionados,
+      });
+      const diasEfetivos = totaisGozo.dias_totais_gozo;
 
       const novoFim = toDateOnlyString(addDays(dataRef, Math.max(diasEfetivos - 1, 0)));
       const novoRetorno = toDateOnlyString(addDays(dataRef, diasEfetivos));
@@ -530,7 +529,7 @@ export default function RegistroLivroModal({
         titulo: 'Resumo do Início',
         inicio: dataRegistro,
         dias: diasEfetivos,
-        diasBase: baseDiasOperacional,
+        diasBase: diasBaseGozo,
         saldoUtilizavel: saldoUtilizavelPeriodo,
         diasExtras: totaisGozo.dias_extras_creditos,
         creditosSelecionados,
@@ -551,9 +550,9 @@ export default function RegistroLivroModal({
 
     if (tipoRegistro === 'Retorno Férias') {
       // Dias ENCERRADOS = dias da fração que está sendo encerrada (ferias.dias),
-      // não o direito operacional total do período (baseDias = direito_liquido).
+      // não o direito operacional total do período (baseDiasOperacional = direito_liquido).
       // Para a 1ª fração da Gleiciane: 15d, nunca 30d.
-      const diasEncerrados = Number(ferias?.dias) > 0 ? Number(ferias.dias) : baseDias;
+      const diasEncerrados = baseDiasFracao;
       return {
         titulo: 'Resumo do Término',
         retorno: dataRegistro,
@@ -569,17 +568,18 @@ export default function RegistroLivroModal({
       if (!dataBaseStr) return null;
 
       const inicioBase = parseDate(dataBaseStr);
+      const diasFracaoAtual = Number(eventoBase?.dias || ferias?.dias || baseDiasFracao);
 
       let gozados = Math.max(0, differenceInDays(dataRef, inicioBase) + 1);
-      gozados = Math.min(gozados, baseDias);
-      const saldo = Math.max(0, baseDias - gozados);
+      gozados = Math.min(gozados, diasFracaoAtual);
+      const saldo = Math.max(0, diasFracaoAtual - gozados);
 
       return {
         titulo: 'Resumo da Interrupção',
         dataInterrupcao: dataRegistro,
         gozados,
         saldo,
-        diasNoMomento: baseDias,
+        diasNoMomento: diasFracaoAtual,
       };
     }
 
@@ -749,24 +749,18 @@ export default function RegistroLivroModal({
           militarId: ferias.militar_id,
           gozoFeriasId: ferias.id,
         });
-        const totaisGozo = calcularTotaisGozoComCreditos({
-          diasBase: Number(resumo.diasBase ?? obterDiasBase(periodoAquisitivoFerias)),
-          creditos: creditosValidados,
-        });
-
-        const diasOperacionais = Number(resumo.dias || resumo.saldoUtilizavel || 0);
-        const diasBaseGozo = Number(resumo.diasBase || 0);
-
-        // PARTE 1 — Persistência do evento de Início/Saída Férias.
-        // O campo `dias` do evento deve refletir a fração INICIADA (ferias.dias),
-        // nunca o direito operacional total do período (direito_liquido / diasOperacionais).
-        // Para a 1ª fração da Gleiciane: 15d, jamais 30d.
-        // Exceção: quando há desconto que reduz o saldo abaixo dos dias previstos,
-        // usa o saldo líquido ajustado automaticamente (preservando dias_base).
         const diasAjustadosDesconto = resumo.ajusteDesconto?.diasAjustados;
         const diasFracaoInicio = diasAjustadosDesconto
           ? diasAjustadosDesconto
-          : (Number(ferias.dias) > 0 ? Number(ferias.dias) : diasOperacionais);
+          : (Number(ferias.dias) > 0 ? Number(ferias.dias) : Number(resumo.diasBase || 0));
+
+        const totaisGozo = calcularTotaisGozoComCreditos({
+          diasBase: diasFracaoInicio,
+          creditos: creditosValidados,
+        });
+
+        const diasOperacionais = totaisGozo.dias_totais_gozo;
+        const diasBaseGozo = diasFracaoInicio;
 
         registroPayload.dias = diasFracaoInicio;
         registroPayload.dias_base_gozo = diasBaseGozo;

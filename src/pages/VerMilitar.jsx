@@ -57,6 +57,7 @@ import {
   listarCreditosExtraFerias } from
 '@/services/creditoExtraFeriasService';
 import { calcularSaldoOperacionalPeriodoComTodosAjustes, isFeriasDoPeriodo } from '@/services/saldoFeriasOperacionalService';
+import { isPeriodoDisponivelOperacional } from '@/services/periodosAquisitivosOperacionais';
 import { calcularStatusPeriodoAquisitivo } from '@/components/ferias/recalcularPeriodoAquisitivo';
 import { criarEscopado, atualizarEscopado, excluirEscopado } from '@/services/cudEscopadoClient';
 import { fetchScopedContratosDesignacaoMilitar } from '@/services/getScopedContratosDesignacaoMilitarClient';
@@ -634,7 +635,7 @@ export default function VerMilitar() {
   const periodosSistema = React.useMemo(() => filtrarRegistrosSistema(periodos), [periodos]);
   const periodosFeriasResumo = React.useMemo(() => {
     return periodosSistema
-      .filter((periodo) => periodo.status !== 'Inativo')
+      .filter(isPeriodoDisponivelOperacional)
       .map((periodo) => {
         const feriasRelacionadas = feriasSistema.filter((f) =>
           isFeriasDoPeriodo(f, periodo)
@@ -955,7 +956,12 @@ export default function VerMilitar() {
                       </Badge>
                     </div>
                     <p className="text-xs text-slate-500">
-                      {formatDate(p.inicio_aquisitivo)} a {formatDate(p.fim_aquisitivo)} · Limite: {formatDate(p.data_limite_gozo)} · {saldo.dias_gozados || 0}/{p.dias_direito || 30} dias gozados
+                      {formatDate(p.inicio_aquisitivo)} a {formatDate(p.fim_aquisitivo)} · Limite: {formatDate(p.data_limite_gozo)} · {saldo.dias_gozados || 0}/{saldo.direito_liquido} dias gozados · Saldo: {saldo.saldo_restante}d
+                      {(saldo.creditos_ativos > 0 || saldo.debitos_ativos > 0) && (
+                        <span className="ml-1 text-slate-600">
+                          (Base {saldo.dias_base}d{saldo.creditos_ativos > 0 ? ` +${saldo.creditos_ativos}d` : ''}{saldo.debitos_ativos > 0 ? ` -${saldo.debitos_ativos}d` : ''})
+                        </span>
+                      )}
                     </p>
                     {feriasRelacionadas.map((f) =>
                 <div key={f.id} className="mt-2 ml-4 p-2 bg-slate-50 rounded-lg text-xs">
@@ -1610,9 +1616,10 @@ export default function VerMilitar() {
       medalhas,
       pendencias: pendenciasComportamento,
       historicoPromocoes,
-      periodosAquisitivos: periodos
+      periodosAquisitivos: periodos,
+      ajustesSaldoFerias,
     });
-  }, [militar, ferias, atestados, registrosLivro, medalhas, pendenciasComportamento, historicoPromocoes, periodos]);
+  }, [militar, ferias, atestados, registrosLivro, medalhas, pendenciasComportamento, historicoPromocoes, periodos, ajustesSaldoFerias]);
 
   if (loadingUser || isLoading) {
     return (

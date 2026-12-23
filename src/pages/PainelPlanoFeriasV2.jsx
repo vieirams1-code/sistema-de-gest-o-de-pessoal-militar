@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import CoberturaPlanoFerias from '@/components/ferias/CoberturaPlanoFerias';
 import { base44 } from '@/api/base44Client';
 import { useCurrentUser } from '@/components/auth/useCurrentUser';
+import { distribuirFracoesPorSaldo } from '@/components/ferias/distribuicaoFracoesFerias';
 import {
   AlertTriangle,
   AlertCircle,
@@ -188,9 +189,13 @@ function diasDireitoDe(op) {
 function modosDisponiveis(op) {
   const dias = diasDireitoDe(op);
   const modos = [{ id: 'integral', label: `Integral · ${dias} dias`, dias: [dias] }];
-  if (dias >= 30) {
-    modos.push({ id: '2_ETAPAS_15', label: 'Fracionado · 15 + 15 dias', dias: [15, 15] });
-    modos.push({ id: '3_ETAPAS_10', label: 'Fracionado · 10 + 10 + 10 dias', dias: [10, 10, 10] });
+  if (dias >= 2) {
+    const d2 = distribuirFracoesPorSaldo(dias, 2);
+    modos.push({ id: '2_ETAPAS_15', label: `Fracionado · ${d2.join(' + ')} dias`, dias: d2 });
+  }
+  if (dias >= 3) {
+    const d3 = distribuirFracoesPorSaldo(dias, 3);
+    modos.push({ id: '3_ETAPAS_10', label: `Fracionado · ${d3.join(' + ')} dias`, dias: d3 });
   }
   return modos;
 }

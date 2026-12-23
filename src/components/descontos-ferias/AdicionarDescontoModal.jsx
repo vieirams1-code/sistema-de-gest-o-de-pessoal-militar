@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ArrowRight } from 'lucide-react';
 import MilitarSelector from '@/components/atestado/MilitarSelector';
 import PeriodoAquisitivoSelector from '@/components/descontos-ferias/PeriodoAquisitivoSelector';
+import { calcularSaldoOperacionalPeriodoComTodosAjustes } from '@/services/saldoFeriasOperacionalService';
 
 const LIMITE_DIAS_PERIODO = 8;
 
@@ -32,6 +33,8 @@ export default function AdicionarDescontoModal({
   onClose,
   periodosPorMilitar = {},
   descontosExistentes = [],
+  ajustesSaldoFerias = [],
+  ferias = [],
   onGerarPublicacao,
 }) {
   const [militarId, setMilitarId] = useState('');
@@ -53,16 +56,32 @@ export default function AdicionarDescontoModal({
       .reduce((acc, d) => acc + Math.max(0, Number(d.dias) || 0), 0);
   }, [descontosExistentes, periodoId]);
 
+  const saldoOperacionalPeriodo = useMemo(() => {
+    if (!periodoSelecionado) return null;
+    return calcularSaldoOperacionalPeriodoComTodosAjustes({
+      periodo: periodoSelecionado,
+      ajustes: ajustesSaldoFerias,
+      ferias,
+      incluirPendentes: true,
+    });
+  }, [periodoSelecionado, ajustesSaldoFerias, ferias]);
+
   const erroValidacao = useMemo(() => {
     if (!militarId) return null;
     if (!periodoId) return null;
+    if (dias && (!Number.isInteger(diasNum) || diasNum <= 0)) {
+      return 'Informe um número inteiro de dias maior que zero.';
+    }
     if (diasNum > 0 && diasAcumulados + diasNum > LIMITE_DIAS_PERIODO) {
       return `Limite de ${LIMITE_DIAS_PERIODO} dias por período excedido. Já acumulados: ${diasAcumulados}d.`;
     }
+    if (diasNum > 0 && saldoOperacionalPeriodo && diasNum > Math.max(0, saldoOperacionalPeriodo.saldo_restante)) {
+      return `O período possui apenas ${Math.max(0, saldoOperacionalPeriodo.saldo_restante)} dia(s) de saldo operacional disponível.`;
+    }
     return null;
-  }, [militarId, periodoId, diasNum, diasAcumulados]);
+  }, [militarId, periodoId, dias, diasNum, diasAcumulados, saldoOperacionalPeriodo]);
 
-  const podeAvancar = militarId && periodoId && diasNum > 0 && dataInicio && !erroValidacao;
+  const podeAvancar = militarId && periodoId && Number.isInteger(diasNum) && diasNum > 0 && dataInicio && !erroValidacao;
 
   const handleMilitarSelect = (snap) => {
     setMilitarSnapshot(snap?.id ? snap : null);
@@ -122,6 +141,8 @@ export default function AdicionarDescontoModal({
             <PeriodoAquisitivoSelector
               periodos={periodos}
               descontosExistentes={descontosExistentes}
+              ajustesSaldoFerias={ajustesSaldoFerias}
+              ferias={ferias}
               value={periodoId}
               onChange={setPeriodoId}
             />

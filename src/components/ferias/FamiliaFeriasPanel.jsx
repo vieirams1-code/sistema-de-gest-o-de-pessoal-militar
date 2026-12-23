@@ -256,7 +256,7 @@ function detectarInconsistencias(cadeia) {
   return [...new Set(inconsistencias)];
 }
 
-export default function FamiliaFeriasPanel({ ferias, registrosLivro, descontosFerias = [], onClose, modoAdmin = false }) {
+export default function FamiliaFeriasPanel({ ferias, registrosLivro, descontosFerias = [], ajustesSaldoFerias = [], onClose, modoAdmin = false }) {
   const { canAccessAction } = useCurrentUser();
   const podeAdministrarCadeia = canAccessAction('gerir_cadeia_ferias') || canAccessAction('recalcular_ferias');
 
@@ -302,8 +302,29 @@ export default function FamiliaFeriasPanel({ ferias, registrosLivro, descontosFe
   }, [descontosFerias, ferias]);
 
   const descontosEfetivosDoPeriodo = useMemo(() => (descontosDoPeriodo || []).filter(
-    (desconto) => desconto?.status === 'ativo' && desconto?.saldo_aplicado === true
+    (desconto) => desconto?.status === 'ativo'
   ), [descontosDoPeriodo]);
+
+  const ajustesManuaisAtivosDoPeriodo = useMemo(() => {
+    const periodoId = String(ferias?.periodo_aquisitivo_id || '').trim();
+    const periodoRef = String(ferias?.periodo_aquisitivo_ref || '').trim();
+    const militarId = String(ferias?.militar_id || '').trim();
+    if (!periodoId && !periodoRef) return [];
+
+    return (ajustesSaldoFerias || [])
+      .filter((ajuste) => {
+        if (String(ajuste?.status || '').trim().toLowerCase() !== 'ativo') return false;
+        const origem = String(ajuste?.origem || '').trim().toLowerCase();
+        if (origem && origem !== 'manual') return false;
+        const ajMilitarId = String(ajuste?.militar_id || '').trim();
+        if (militarId && ajMilitarId && ajMilitarId !== militarId) return false;
+        const ajPeriodoId = String(ajuste?.periodo_aquisitivo_id || '').trim();
+        if (periodoId && ajPeriodoId) return ajPeriodoId === periodoId;
+        const ajRef = String(ajuste?.periodo_aquisitivo_ref || ajuste?.ano_referencia || '').trim();
+        return Boolean(periodoRef && ajRef && ajRef === periodoRef);
+      })
+      .sort((a, b) => new Date(b?.created_date || 0) - new Date(a?.created_date || 0));
+  }, [ajustesSaldoFerias, ferias]);
 
   const descontosRevertidosDoPeriodo = useMemo(() => (descontosDoPeriodo || []).filter(
     (desconto) => desconto?.status === 'revertido' || desconto?.publicacao_reversao
@@ -513,7 +534,7 @@ export default function FamiliaFeriasPanel({ ferias, registrosLivro, descontosFe
           </div>
         )}
 
-        {descontosEfetivosDoPeriodo.length > 0 && (
+        {(descontosEfetivosDoPeriodo.length > 0 || ajustesManuaisAtivosDoPeriodo.length > 0) && (
           <div className="bg-violet-50 rounded-xl border border-violet-200 p-4">
             <div className="flex items-center gap-2 mb-3">
               <CalendarMinus2 className="w-4 h-4 text-violet-700" />
@@ -523,6 +544,24 @@ export default function FamiliaFeriasPanel({ ferias, registrosLivro, descontosFe
             </div>
 
             <div className="space-y-3">
+              {ajustesManuaisAtivosDoPeriodo.map((ajuste) => {
+                const ehDebito = String(ajuste?.tipo || '').trim().toLowerCase() === 'debito';
+                return (
+                  <div key={ajuste.id} className="bg-white rounded-lg border border-violet-100 p-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-2 mb-1">
+                      <p className="text-sm font-semibold text-slate-800">
+                        Ajuste manual ({ehDebito ? 'Débito' : 'Crédito'}): {ehDebito ? '-' : '+'}{Number(ajuste.dias || 0)} dia(s)
+                      </p>
+                      <Badge className={`${ehDebito ? 'bg-red-50 text-red-700 border-red-200' : 'bg-blue-50 text-blue-700 border-blue-200'} text-xs shrink-0`}>
+                        Ativo
+                      </Badge>
+                    </div>
+                    {ajuste.motivo && (
+                      <p className="text-xs text-slate-600">{ajuste.motivo}</p>
+                    )}
+                  </div>
+                );
+              })}
               {descontosEfetivosDoPeriodo.map((desconto) => {
                 const statusLabel = descontoStatusLabels[desconto.status] || desconto.status || '—';
                 const statusClass = descontoStatusColors[desconto.status] || 'bg-slate-100 text-slate-600 border-slate-200';

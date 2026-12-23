@@ -113,10 +113,22 @@ export default function DescontosFerias() {
 
   const podeSolicitarReversao = (desconto) => (
     desconto?.status === 'ativo'
-    && desconto?.saldo_aplicado === true
     && publicacaoEstaPublicada(desconto?.publicacao)
     && !desconto?.publicacao_reversao
   );
+
+  const invalidarCachesDescontos = async () => {
+    await queryClient.invalidateQueries({
+      predicate: (query) => {
+        const key = String(query.queryKey?.[0] || '');
+        return key.includes('descontos-ferias')
+          || key.includes('ajustes-saldo-ferias')
+          || key.includes('periodos-aquisitivos')
+          || key.includes('ferias')
+          || key.includes('publicacoes');
+      },
+    });
+  };
 
   const handleSolicitarReversao = async (desconto) => {
     if (!podeSolicitarReversao(desconto)) return;
@@ -127,11 +139,7 @@ export default function DescontosFerias() {
       setSolicitandoReversaoId(desconto.id);
       await solicitarReversaoDescontoFerias(desconto.id);
       toast({ title: 'Reversão solicitada', description: 'Publicação de Tornar sem Efeito criada no RP. O saldo ainda não foi restituído.' });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['descontos-ferias-lista'] }),
-        queryClient.invalidateQueries({ queryKey: ['publicacoes'] }),
-        queryClient.invalidateQueries({ queryKey: ['publicacoes-ex-officio'] }),
-      ]);
+      await invalidarCachesDescontos();
     } catch (error) {
       toast({ title: 'Falha ao solicitar reversão', description: error?.message || 'Não foi possível solicitar a reversão.', variant: 'destructive' });
     } finally {
@@ -151,7 +159,7 @@ export default function DescontosFerias() {
     setModalPublicacao(false);
     setDadosDesconto(null);
     toast({ title: 'Desconto criado', description: 'Publicação gerada e enviada ao RP.' });
-    await queryClient.invalidateQueries({ queryKey: ['descontos-ferias-lista'] });
+    await invalidarCachesDescontos();
   };
 
   return (
@@ -274,6 +282,8 @@ export default function DescontosFerias() {
           onClose={() => setModalCadastro(false)}
           periodosPorMilitar={periodosPorMilitar}
           descontosExistentes={descontos}
+          ajustesSaldoFerias={bundle?.ajustesSaldoFerias || []}
+          ferias={bundle?.ferias || []}
           onGerarPublicacao={handleGerarPublicacao}
         />
       )}

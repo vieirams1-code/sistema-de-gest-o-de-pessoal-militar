@@ -4,31 +4,88 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 // ativarDescontoFeriasPublicado — Fase 2 (Ativação do Desconto)
 // ---------------------------------------------------------------------
 // Quando uma PublicacaoExOfficio do tipo "Dispensa com Desconto em Férias"
-// chega a Publicado, localiza o DescontoFerias vinculado (publicacao_id) e
-// aplica o abatimento no PeriodoAquisitivo.
-//
-// Condições obrigatórias para aplicar o saldo:
-//   - publicacao.tipo = "Dispensa com Desconto em Férias";
-//   - publicacao.status = "Publicado" (ou equivalente: possui BG/data);
-//   - existe DescontoFerias vinculado por publicacao_id;
-//   - DescontoFerias.status = pendente_publicacao;
-//   - DescontoFerias.saldo_aplicado !== true.
-//
-// Ao ativar:
-//   - DescontoFerias.status -> ativo;
-//   - AjusteSaldoFerias vinculado -> ativo;
-//   - NÃO altera PeriodoAquisitivo nem cálculo oficial nesta fase;
-//   - auditoria textual no DescontoFerias.observacoes.
-//
-// Idempotência: se saldo_aplicado já for true OU status já for ativo,
-// não aplica novamente (retorna ja_aplicado=true).
-//
-// NÃO aplica quando: publicação Aguardando Nota/Publicação, ou desconto
-// cancelado/revertido. Esta fase NÃO faz reversão.
+// chega a Publicado, localiza o DescontoFerias vinculado (publicacao_id),
+// ativa o desconto (saldo_aplicado = true), ativa o AjusteSaldoFerias de
+// débito e sincroniza os campos derivados no PeriodoAquisitivo mantendo
+// dias_direito intacto como base imutável.
 // =====================================================================
 
 const TIPO_INTERNO = 'Dispensa com Desconto em Férias';
+const STATUS_GOZADA = new Set(['Gozada']);
+const STATUS_PREVISTA = new Set(['Prevista', 'Autorizada', 'Em Curso', 'Interrompida']);
+const STATUS_IMPACTO_FERIAS = new Set(['Gozada', 'Prevista', 'Autorizada', 'Em Curso', 'Interrompida']);
 const normalizeEmail = (e) => String(e || '').trim().toLowerCase();
+const normalize = (v) => String(v ?? '').trim();
+
+function hasNumericValue(value) {
+  return value !== null && value !== undefined && value !== '' && typeof value !== 'boolean' && Number.isFinite(Number(value));
+}
+
+function diasBasePeriodo(periodo = {}) {
+  for (const campo of ['dias_direito', 'dias_adquiridos', 'dias_base']) {
+    if (hasNumericValue(periodo?.[campo])) return Number(periodo[campo]);
+  }
+  return 30;
+}
+
+function pertenceAoPeriodo(item = {}, periodo = {}) {
+  const mItem = normalize(item?.militar_id);
+  const mPer = normalize(periodo?.militar_id);
+  if (mItem && mPer && mItem !== mPer) return false;
+  if (item?.periodo_aquisitivo_id) return String(item.periodo_aquisitivo_id) === String(periodo.id || '');
+  const refItem = normalize(item?.periodo_aquisitivo_ref || item?.ano_referencia);
+  const refPer = normalize(periodo?.ano_referencia || periodo?.referencia || periodo?.periodo_aquisitivo_ref);
+  return Boolean(refItem && refPer && refItem === refPer);
+}
+
+function isPeriodoVencido(periodo = {}) {
+  if (!periodo?.data_limite_gozo) return false;
+  const hoje = new Date();
+  hoje.setHours(0, 0, 0, 0);
+  const limite = new Date(`${String(periodo.data_limite_gozo).slice(0, 10)}T00:00:00`);
+  return !Number.isNaN(limite.getTime()) && limite < hoje;
+}
+
+async function sincronizarPeriodoAquisitivo(base44, periodo, militarId) {
+  if (!periodo?.id || !militarId) return null;
+  const [ajustes, ferias] = await Promise.all([
+    base44.asServiceRole.entities.AjusteSaldoFerias.filter({ militar_id: militarId }).catch(() => []),
+    base44.asServiceRole.entities.Ferias.filter({ militar_id: militarId }).catch(() => []),
+  ]);
+  const base = diasBasePeriodo(periodo);
+  const ativos = (ajustes || []).filter((a) => normalize(a?.status).toLowerCase() === 'ativo' && pertenceAoPeriodo(a, periodo));
+  const creditos = ativos.filter((a) => normalize(a?.tipo).toLowerCase() === 'credito').reduce((acc, a) => acc + Math.max(0, Number(a?.dias) || 0), 0);
+  const debitos = ativos.filter((a) => normalize(a?.tipo).toLowerCase() === 'debito').reduce((acc, a) => acc + Math.max(0, Number(a?.dias) || 0), 0);
+  const feriasDoPeriodo = (ferias || []).filter((f) => STATUS_IMPACTO_FERIAS.has(normalize(f?.status)) && pertenceAoPeriodo(f, periodo));
+  const diasGozados = feriasDoPeriodo.filter((f) => STATUS_GOZADA.has(normalize(f?.status))).reduce((acc, f) => acc + Math.max(0, Number(f?.dias) || 0), 0);
+  const diasPrevistos = feriasDoPeriodo.filter((f) => STATUS_PREVISTA.has(normalize(f?.status))).reduce((acc, f) => acc + Math.max(0, Number(f?.dias) || 0), 0);
+  const direitoLiquido = base + creditos - debitos;
+  const saldoRestante = direitoLiquido - (diasGozados + diasPrevistos);
+
+  let status = periodo?.status || 'Disponível';
+  if (periodo?.inativo || normalize(periodo?.status) === 'Inativo') status = 'Inativo';
+  else if (diasGozados > 0 && diasPrevistos <= 0 && saldoRestante <= 0) status = 'Gozado';
+  else if (diasGozados > 0 && (diasPrevistos > 0 || saldoRestante > 0)) status = 'Parcialmente Gozado';
+  else if (diasPrevistos > 0 && diasGozados <= 0) status = 'Previsto';
+  else if (diasGozados <= 0 && diasPrevistos <= 0) {
+    if (saldoRestante <= 0) status = isPeriodoVencido(periodo) ? 'Vencido' : 'Pendente';
+    else status = (normalize(periodo?.status) === 'Vencido' || isPeriodoVencido(periodo)) ? 'Vencido' : 'Disponível';
+  }
+
+  return base44.asServiceRole.entities.PeriodoAquisitivo.update(periodo.id, {
+    dias_base: base,
+    dias_total: direitoLiquido,
+    dias_gozados: diasGozados,
+    dias_previstos: diasPrevistos,
+    dias_saldo: saldoRestante,
+    creditos_ativos: creditos,
+    debitos_ativos: debitos,
+    direito_liquido: direitoLiquido,
+    saldo_disponivel: saldoRestante,
+    saldo_restante: saldoRestante,
+    status,
+  });
+}
 
 async function upsertAjusteDescontoFerias(base44, desconto, overrides = {}) {
   if (!desconto?.id) return null;
@@ -36,9 +93,10 @@ async function upsertAjusteDescontoFerias(base44, desconto, overrides = {}) {
     .filter({ entidade_origem: 'DescontoFerias', entidade_origem_id: desconto.id })
     .catch(() => []);
   const existente = (existentes || [])[0];
+  const nomeFormatado = [desconto.militar_posto, desconto.militar_nome].map(normalize).filter(Boolean).join(' ') || normalize(desconto.militar_nome);
   const data = {
     militar_id: desconto.militar_id || '',
-    militar_nome: desconto.militar_nome || '',
+    militar_nome: nomeFormatado,
     periodo_aquisitivo_id: desconto.periodo_aquisitivo_id || '',
     periodo_aquisitivo_ref: desconto.periodo_aquisitivo_ref || '',
     tipo: 'debito',
@@ -59,7 +117,6 @@ async function upsertAjusteDescontoFerias(base44, desconto, overrides = {}) {
 
 function publicacaoEstaPublicada(pub = {}) {
   if (String(pub.status || '').trim() === 'Publicado') return true;
-  // Equivalência padrão do RP: possui BG/data caracteriza Publicado.
   return Boolean(pub.numero_bg && pub.data_bg);
 }
 
@@ -95,19 +152,16 @@ Deno.serve(async (req) => {
 
     await resolverAutorizacao(base44, payload);
 
-    // ---- Carregar publicação ----
     const publicacao = await base44.asServiceRole.entities.PublicacaoExOfficio
       .get(publicacaoId).catch(() => null);
     if (!publicacao) {
       return Response.json({ error: 'Publicação não encontrada.' }, { status: 404 });
     }
 
-    // ---- Condição: tipo correto ----
     if (String(publicacao.tipo || '').trim() !== TIPO_INTERNO) {
       return Response.json({ ok: true, aplicado: false, motivo: 'tipo_nao_aplicavel' });
     }
 
-    // ---- Condição: publicação publicada (com BG/data) ----
     if (!publicacaoEstaPublicada(publicacao)) {
       return Response.json({ ok: true, aplicado: false, motivo: 'publicacao_nao_publicada' });
     }
@@ -118,7 +172,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // ---- Condição: existe desconto vinculado ----
     const vinculados = await base44.asServiceRole.entities.DescontoFerias
       .filter({ publicacao_id: publicacaoId }).catch(() => []);
     const desconto = (vinculados || [])[0];
@@ -130,16 +183,25 @@ Deno.serve(async (req) => {
 
     // ---- Idempotência: já aplicado / já ativo ----
     if (desconto.saldo_aplicado === true || String(desconto.status || '') === 'ativo') {
-      const ajusteSaldoFerias = await upsertAjusteDescontoFerias(base44, desconto, { status: 'ativo' });
-      return Response.json({ ok: true, aplicado: false, ja_aplicado: true, descontoFerias: desconto, ajusteSaldoFerias });
+      let descontoCorrigido = desconto;
+      if (String(desconto.status || '') === 'ativo' && desconto.saldo_aplicado !== true) {
+        descontoCorrigido = await base44.asServiceRole.entities.DescontoFerias.update(desconto.id, {
+          saldo_aplicado: true,
+        });
+      }
+      const ajusteSaldoFerias = await upsertAjusteDescontoFerias(base44, descontoCorrigido, { status: 'ativo' });
+      const periodoIdemp = await base44.asServiceRole.entities.PeriodoAquisitivo
+        .get(descontoCorrigido.periodo_aquisitivo_id).catch(() => null);
+      if (periodoIdemp) {
+        await sincronizarPeriodoAquisitivo(base44, periodoIdemp, String(descontoCorrigido.militar_id || ''));
+      }
+      return Response.json({ ok: true, aplicado: false, ja_aplicado: true, descontoFerias: descontoCorrigido, ajusteSaldoFerias });
     }
 
-    // ---- Não aplicar para descontos cancelados/revertidos ----
     if (['cancelado', 'revertido'].includes(String(desconto.status || ''))) {
       return Response.json({ ok: true, aplicado: false, motivo: `desconto_${desconto.status}` });
     }
 
-    // ---- Condição: status deve ser pendente_publicacao ----
     if (String(desconto.status || '') !== 'pendente_publicacao') {
       return Response.json({ ok: true, aplicado: false, motivo: 'status_desconto_invalido' });
     }
@@ -149,39 +211,38 @@ Deno.serve(async (req) => {
       return Response.json({ error: 'Desconto sem dias válidos para aplicar.' }, { status: 400 });
     }
 
-    // ---- Carregar período aquisitivo apenas para auditoria/retorno; não alterar saldo oficial nesta fase. ----
     const periodo = await base44.asServiceRole.entities.PeriodoAquisitivo
       .get(desconto.periodo_aquisitivo_id).catch(() => null);
     if (!periodo) {
       return Response.json({ error: 'Período aquisitivo vinculado não encontrado.' }, { status: 404 });
     }
 
-    const diasDireitoAtual = Number.isFinite(Number(periodo.dias_direito)) ? Number(periodo.dias_direito) : 30;
+    const diasDireitoAtual = diasBasePeriodo(periodo);
 
-    // ---- Atualizar o desconto (status + saldo_aplicado + auditoria) ----
     const carimbo = new Date().toISOString();
-    const auditoriaTexto = `[${carimbo}] Desconto ativado por publicação ${publicacaoId} (status Publicado). ` +
-      `Criado/ativado AjusteSaldoFerias de débito com ${dias}d para o período ${periodo.ano_referencia || periodo.id}. ` +
-      `Nenhuma alteração realizada no cálculo oficial/dias_direito (${diasDireitoAtual}). ` +
+    const auditoriaTexto = `[${carimbo}] Desconto ativado por publicação ${publicacaoId} (BG ${publicacao.numero_bg || '—'} de ${publicacao.data_bg || '—'}). ` +
+      `Ativado AjusteSaldoFerias de débito com ${dias}d para o período ${periodo.ano_referencia || periodo.id} e sincronizado o saldo operacional (dias_direito base mantido em ${diasDireitoAtual}). ` +
       `Acionado por ${effectiveEmail}.`;
     const observacoesNovas = [String(desconto.observacoes || '').trim(), auditoriaTexto]
       .filter(Boolean).join('\n');
 
     const descontoAtualizado = await base44.asServiceRole.entities.DescontoFerias.update(desconto.id, {
       status: 'ativo',
-      saldo_aplicado: false,
+      saldo_aplicado: true,
       observacoes: observacoesNovas,
     });
     const ajusteSaldoFerias = await upsertAjusteDescontoFerias(base44, descontoAtualizado, {
       status: 'ativo',
       observacoes: observacoesNovas,
     });
+    const periodoAtualizado = await sincronizarPeriodoAquisitivo(base44, periodo, String(descontoAtualizado.militar_id || ''));
 
     return Response.json({
       ok: true,
       aplicado: true,
       descontoFerias: descontoAtualizado,
       ajusteSaldoFerias,
+      periodoAtualizado,
       periodo: { id: periodo.id, dias_direito_anterior: diasDireitoAtual, dias_direito_novo: diasDireitoAtual },
     });
   } catch (error) {

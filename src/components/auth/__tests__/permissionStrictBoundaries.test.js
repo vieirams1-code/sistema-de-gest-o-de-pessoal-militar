@@ -77,10 +77,10 @@ test('PublicacaoCard exige permissões exatas para publicar e excluir', () => {
   assert.doesNotMatch(publicacaoCard, /canAccessAction\('admin_mode'\)/);
 });
 
-test('créditos de férias separam visualizar, criar e cancelar', () => {
-  assert.match(ajustesFerias, /canAccessModule\('ferias'\) && canAccessAction\('visualizar_creditos_ferias'\)/);
-  assert.match(ajustesFerias, /const canCriar = canAccessAction\('criar_credito_extra_ferias'\);/);
-  assert.match(ajustesFerias, /const canCancelar = canAccessAction\('cancelar_credito_extra_ferias'\);/);
+test('ajustes de saldo de férias usam capacidades dedicadas e separam visualizar, criar e cancelar', () => {
+  assert.match(ajustesFerias, /canAccessModule\('ferias'\) && canAccessAction\('visualizar_ajustes_saldo_ferias'\)/);
+  assert.match(ajustesFerias, /const canCriar = canAccessAction\('criar_ajuste_saldo_ferias'\);/);
+  assert.match(ajustesFerias, /const canCancelar = canAccessAction\('cancelar_ajuste_saldo_ferias'\);/);
   assert.doesNotMatch(ajustesFerias, /canCriar = .*editar_credito_extra_ferias/);
   assert.doesNotMatch(ajustesFerias, /canCancelar = .*editar_credito_extra_ferias/);
 });

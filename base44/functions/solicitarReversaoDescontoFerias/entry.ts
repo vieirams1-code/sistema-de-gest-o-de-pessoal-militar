@@ -40,7 +40,6 @@ Deno.serve(async (req) => {
     const authz = await resolverAutorizacao(base44, payload, String(desconto?.militar_id || ''));
     const acionadoPor = normalizeEmail(authz?.effectiveUserEmail || authUser.email);
     if (String(desconto.status || '') !== 'ativo') return erro('Somente descontos ativos podem solicitar reversão.');
-    if (desconto.saldo_aplicado !== true) return erro('Somente descontos com saldo aplicado podem solicitar reversão.');
     if (!desconto.publicacao_id) return erro('Desconto sem publicação original vinculada.');
 
     const original = await base44.asServiceRole.entities.PublicacaoExOfficio.get(desconto.publicacao_id).catch(() => null);

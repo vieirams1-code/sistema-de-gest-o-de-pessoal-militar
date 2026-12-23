@@ -610,6 +610,7 @@ export default function PeriodosAquisitivos() {
         periodo={periodoGerenciado}
         registrosLivro={registrosLivro}
         publicacoes={publicacoesExOfficio}
+        ajustesSaldoFerias={ajustesSaldoFerias}
         saving={updatePeriodoMutation.isPending}
         deleting={inativarPeriodoMutation.isPending}
         onOpenChange={(open) => {

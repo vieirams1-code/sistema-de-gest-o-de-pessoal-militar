@@ -238,9 +238,10 @@ test('L09D: bundle de períodos separa ajuste operacional de detalhes administra
   assert.match(periodosBundleBackend, /CAMPOS_AJUSTE_SALDO_SUPORTE/);
   assert.match(periodosBundleBackend, /CAMPOS_AJUSTE_SALDO_DETALHADO/);
   assert.match(periodosBundleBackend, /includeAjustesDetalhados/);
-  assert.match(periodosBundleBackend, /visualizar_creditos_ferias/);
-  assert.match(periodosBundleBackend, /detalhes de ajustes de saldo exigem visualizar créditos de férias/);
-  assert.match(periodosBundleBackend, /asServiceRole\.entities\.AjusteSaldoFerias/);
+  assert.match(periodosBundleBackend, /visualizar_ajustes_saldo_ferias/);
+  assert.match(periodosBundleBackend, /detalhes de ajustes de saldo exigem visualizar ajustes de saldo de férias/);
+  assert.match(periodosBundleBackend, /'AjusteSaldoFerias'/);
+  assert.match(periodosBundleBackend, /asServiceRole\.entities\[entityName\]/);
 });
 
 test('L09D: descontos são escopados no backend e publicações vinculadas são projetadas minimamente', () => {
@@ -268,8 +269,9 @@ test('L09D: nenhum consumidor frontend lê Ferias ou PeriodoAquisitivo diretamen
   const apiEntitiesSource = await readFile(new URL('../../../api/entities.js', import.meta.url), 'utf8');
   assert.doesNotMatch(apiEntitiesSource, /export const (Ferias|PeriodoAquisitivo)\s*=/);
   assert.match(feriasBundleBackend, /asServiceRole\.entities\.Ferias/);
-  assert.match(periodosBundleBackend, /asServiceRole\.entities\.PeriodoAquisitivo/);
-  assert.match(periodosBundleBackend, /asServiceRole\.entities\.Ferias/);
+  assert.match(periodosBundleBackend, /'PeriodoAquisitivo'/);
+  assert.match(periodosBundleBackend, /'Ferias'/);
+  assert.match(periodosBundleBackend, /asServiceRole\.entities\[entityName\]/);
 });
 
 test('L09D: Timeline usa gateway de Férias no runtime e acesso direto apenas no mock injetado', () => {

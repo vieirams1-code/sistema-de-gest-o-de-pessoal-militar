@@ -31,10 +31,10 @@ test('resolvedor canônico oferece checagem de escopo por militar sem transforma
   assert.doesNotMatch(userPermissions, /hasGlobalScope[^\n]*actions/);
 });
 
-test('ajustes manuais de férias exigem capacidades explícitas e escopo', () => {
-  assert.match(criarAjuste, /actions\?\.criar_credito_extra_ferias !== true/);
+test('ajustes manuais de férias exigem capacidades explícitas dedicadas e escopo', () => {
+  assert.match(criarAjuste, /actions\?\.criar_ajuste_saldo_ferias !== true/);
   assert.match(criarAjuste, /scopeCheck\?\.allAllowed !== true/);
-  assert.match(cancelarAjuste, /actions\?\.cancelar_credito_extra_ferias !== true/);
+  assert.match(cancelarAjuste, /actions\?\.cancelar_ajuste_saldo_ferias !== true/);
   assert.match(cancelarAjuste, /scopeCheck\?\.allAllowed !== true/);
   assert.doesNotMatch(criarAjuste, /tipo_acesso/);
   assert.doesNotMatch(cancelarAjuste, /tipo_acesso/);

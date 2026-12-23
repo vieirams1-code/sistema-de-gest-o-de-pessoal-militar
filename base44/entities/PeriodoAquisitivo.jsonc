@@ -38,6 +38,31 @@
       "default": 30,
       "description": "Quantidade de dias de direito"
     },
+    "dias_base": {
+      "type": "number",
+      "default": 30,
+      "description": "Base de dias de direito antes de ajustes de saldo"
+    },
+    "creditos_ativos": {
+      "type": "number",
+      "default": 0,
+      "description": "Soma de dias de cr\u00e9ditos ativos em AjusteSaldoFerias"
+    },
+    "debitos_ativos": {
+      "type": "number",
+      "default": 0,
+      "description": "Soma de dias de d\u00e9bitos ativos em AjusteSaldoFerias"
+    },
+    "direito_liquido": {
+      "type": "number",
+      "default": 30,
+      "description": "Direito l\u00edquido operacional (dias_base + creditos_ativos - debitos_ativos)"
+    },
+    "dias_total": {
+      "type": "number",
+      "default": 30,
+      "description": "Total operacional de dias do per\u00edodo (espelho de direito_liquido)"
+    },
     "dias_gozados": {
       "type": "number",
       "default": 0,
@@ -47,6 +72,21 @@
       "type": "number",
       "default": 0,
       "description": "Quantidade de dias previstos no plano"
+    },
+    "dias_saldo": {
+      "type": "number",
+      "default": 30,
+      "description": "Saldo restante operacional do per\u00edodo aquisitivo"
+    },
+    "saldo_disponivel": {
+      "type": "number",
+      "default": 30,
+      "description": "Saldo dispon\u00edvel operacional do per\u00edodo aquisitivo"
+    },
+    "saldo_restante": {
+      "type": "number",
+      "default": 30,
+      "description": "Saldo restante operacional do per\u00edodo aquisitivo"
     },
     "status": {
       "type": "string",
