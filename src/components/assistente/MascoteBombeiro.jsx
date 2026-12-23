@@ -67,10 +67,8 @@ export default function MascoteBombeiro() {
         minimizado ? (
           <button
             type="button"
-            onPointerDown={botao.iniciar}
-            onClick={abrirPainel}
-            style={{ ...botao.estilo, touchAction: 'none' }}
-            className="fixed bottom-6 right-6 z-[150] flex h-14 w-14 items-center justify-center rounded-full border border-amber-300 bg-white shadow-xl transition-transform hover:-translate-y-0.5"
+            onClick={() => setAberto(true)}
+            className="fixed bottom-1 right-1 z-[150] flex h-14 w-14 items-center justify-center rounded-full border border-amber-300 bg-white shadow-xl transition-transform hover:-translate-y-0.5"
             aria-label="Abrir assistente Soldado Bombeiro"
             title="Sd BM Chamas"
           >

@@ -13,14 +13,32 @@ export default function usePosicaoArrastavel(chave, { largura = 240, altura = 60
   const inicioRef = useRef(null);
   const moveuRef = useRef(false);
 
+  const limitar = useCallback((x, y) => {
+    const larguraEfetiva = Math.min(largura, Math.max(0, window.innerWidth - MARGEM * 2));
+    const alturaEfetiva = Math.min(altura, Math.max(0, window.innerHeight - MARGEM * 2));
+    const maxX = Math.max(MARGEM, window.innerWidth - larguraEfetiva - MARGEM);
+    const maxY = Math.max(MARGEM, window.innerHeight - alturaEfetiva - MARGEM);
+    return { x: Math.min(Math.max(MARGEM, x), maxX), y: Math.min(Math.max(MARGEM, y), maxY) };
+  }, [largura, altura]);
+
   useEffect(() => {
     try {
       const salvo = JSON.parse(window.localStorage.getItem(chave) || 'null');
-      if (salvo && Number.isFinite(salvo.x) && Number.isFinite(salvo.y)) setPosicao(salvo);
+      if (salvo && Number.isFinite(salvo.x) && Number.isFinite(salvo.y)) {
+        setPosicao(limitar(salvo.x, salvo.y));
+      }
     } catch {
       // posição inválida é ignorada
     }
-  }, [chave]);
+  }, [chave, limitar]);
+
+  useEffect(() => {
+    const aoRedimensionar = () => {
+      setPosicao((atual) => (atual ? limitar(atual.x, atual.y) : atual));
+    };
+    window.addEventListener('resize', aoRedimensionar);
+    return () => window.removeEventListener('resize', aoRedimensionar);
+  }, [limitar]);
 
   const iniciar = useCallback((event) => {
     if (event.button && event.button !== 0) return;
@@ -32,12 +50,6 @@ export default function usePosicaoArrastavel(chave, { largura = 240, altura = 60
 
   useEffect(() => {
     if (!arrastando) return undefined;
-
-    const limitar = (x, y) => {
-      const maxX = Math.max(MARGEM, window.innerWidth - largura - MARGEM);
-      const maxY = Math.max(MARGEM, window.innerHeight - altura - MARGEM);
-      return { x: Math.min(Math.max(MARGEM, x), maxX), y: Math.min(Math.max(MARGEM, y), maxY) };
-    };
 
     const mover = (event) => {
       if (!inicioRef.current) return;
@@ -70,7 +82,7 @@ export default function usePosicaoArrastavel(chave, { largura = 240, altura = 60
       window.removeEventListener('pointerup', soltar);
       window.removeEventListener('pointercancel', soltar);
     };
-  }, [arrastando, chave, largura, altura]);
+  }, [arrastando, chave, limitar]);
 
   const estilo = posicao ? { left: posicao.x, top: posicao.y, right: 'auto', bottom: 'auto' } : undefined;
 
