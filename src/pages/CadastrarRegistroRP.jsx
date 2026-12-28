@@ -340,7 +340,7 @@ export default function CadastrarRegistroRP() {
     (prazo) => prazo.id === procedimentoPrazoId && prazo.tipo === 'Prorrogação',
   );
   const origemValida = Boolean(
-    procedimentoOrigem?.numero_portaria && !procedimentoOrigem.sigiloso && tipoRPDeProcedimento(tipoProcedimentoRP)
+    procedimentoOrigem?.numero_portaria && tipoRPDeProcedimento(tipoProcedimentoRP)
     && (tipoProcedimentoRP !== TIPOS_RP_PROCEDIMENTO.prorrogacao || prazoOrigem)
     && (tipoProcedimentoRP !== TIPOS_RP_PROCEDIMENTO.designacao
       || (procedimentoOrigem.tipo_procedimento === 'PAD' && procedimentoOrigem.encarregado_id)),

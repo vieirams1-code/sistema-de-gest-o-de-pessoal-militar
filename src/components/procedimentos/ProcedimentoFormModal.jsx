@@ -267,7 +267,7 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex items-end">
+            <div className="flex flex-col justify-end gap-1">
               <label className="flex items-center gap-2 text-sm text-slate-700">
                 <input
                   type="checkbox"
@@ -277,6 +277,9 @@ export default function ProcedimentoFormModal({ open, onOpenChange, procedimento
                 />
                 Procedimento sigiloso
               </label>
+              <p className="text-[11px] text-slate-500">
+                Sinaliza o procedimento na listagem. Não impede o registro do ato no RP.
+              </p>
             </div>
           </div>
 

@@ -129,7 +129,7 @@ async function listarPublicacoesProcedimentoSemMilitar(base44: any, filtro: any)
   const procedimentosVisiveis = new Set<string>();
   for (let i = 0; i < ids.length; i += CHUNK) {
     const procedimentos = await base44.asServiceRole.entities.ProcedimentoProcesso.filter(
-      { id: { $in: ids.slice(i, i + CHUNK) }, sigiloso: { $ne: true } }, undefined, CHUNK, 0, ['id'],
+      { id: { $in: ids.slice(i, i + CHUNK) } }, undefined, CHUNK, 0, ['id'],
     );
     for (const procedimento of procedimentos || []) procedimentosVisiveis.add(String(procedimento.id));
   }

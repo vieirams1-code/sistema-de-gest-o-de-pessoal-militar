@@ -152,8 +152,8 @@ Deno.serve(async (req) => {
           if ((error?.status ?? error?.response?.status) === 404) return null;
           throw error;
         });
-        if (!procedimento || procedimento.sigiloso) {
-          return Response.json({ error: 'Procedimento indisponível para publicação no RP.' }, { status: 403 });
+        if (!procedimento) {
+          return Response.json({ error: 'Procedimento não encontrado.' }, { status: 404 });
         }
         return Response.json({ ok: true });
       }
@@ -168,9 +168,17 @@ Deno.serve(async (req) => {
           return Response.json({ error: 'Informe um procedimento e um ato válidos.' }, { status: 400 });
         }
 
+        // O sigilo do procedimento é uma classificação documental: ele não impede
+        // o registro do ato (portaria, designação, prorrogação, solução) no RP.
         const procedimento = await Procedimentos.get(id);
-        if (!procedimento || procedimento.sigiloso || !procedimento.numero_portaria) {
-          return Response.json({ error: 'Procedimento indisponível para publicação no RP.' }, { status: 409 });
+        if (!procedimento) {
+          return Response.json({ error: 'Procedimento não encontrado para publicação no RP.' }, { status: 409 });
+        }
+        if (!procedimento.numero_portaria) {
+          return Response.json(
+            { error: 'Cadastre o número da portaria no procedimento antes de publicar o ato no RP.' },
+            { status: 409 },
+          );
         }
         if (tipo === TIPO_DESIGNACAO && (procedimento.tipo_procedimento !== 'PAD' || !procedimento.encarregado_id
           || procedimento.encarregado_id !== data.militar_id)) {

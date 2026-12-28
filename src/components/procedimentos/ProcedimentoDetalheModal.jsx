@@ -44,7 +44,7 @@ export default function ProcedimentoDetalheModal({
   const podeExcluir = canAccessAction('perm_excluir_processo_controle');
   const podeEditar = canAccessAction('perm_editar_processo_controle');
   const podeGerar = canAccessAction('adicionar_publicacoes');
-  const podePublicar = podeGerar && Boolean(procedimento) && !procedimento.sigiloso;
+  const podePublicar = podeGerar && Boolean(procedimento);
   const podeProrrogar = podeEditar
     && Boolean(procedimento?.prazo_final || procedimento?.data_instauracao)
     && !STATUS_ENCERRADOS.includes(procedimento?.status);
