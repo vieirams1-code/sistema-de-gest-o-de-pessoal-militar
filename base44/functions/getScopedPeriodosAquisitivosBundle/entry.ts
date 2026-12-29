@@ -143,7 +143,7 @@ const CAMPOS_MATRICULA_SUPORTE = ['id', 'militar_id', 'matricula', 'matricula_no
 const CAMPOS_FERIAS_SUPORTE = [
   'id', 'militar_id', 'militar_nome', 'militar_posto', 'militar_matricula',
   'periodo_aquisitivo_id', 'periodo_aquisitivo_ref', 'status', 'dias', 'fracionamento',
-  'data_inicio', 'data_fim', 'data_retorno', 'data_termino',
+  'data_inicio', 'data_fim', 'data_retorno', 'data_termino', 'observacoes',
 ];
 const CAMPOS_REGISTRO_LIVRO_SUPORTE = [
   'id', 'militar_id', 'ferias_id', 'periodo_aquisitivo_id', 'periodo_id', 'referencia_id', 'tipo_registro',
