@@ -38,6 +38,18 @@ const CAMPOS = new Map([
 const TIPOS_A_CONFERIR = new Set(['elogio individual', 'elogio coletivo', 'elogio', 'curso/estagio', 'cursos / estagios / capacitacoes', 'curso de graduacao ou pos graduacao']);
 const DOEMS = 'registro de publicacao doems';
 
+// Orienta o operador sobre o enquadramento que falta, já que o tipo da publicação
+// (elogio genérico ou curso) não determina sozinho a seção da folha de oficiais.
+function orientarEnquadramento(tipoClassificado) {
+  if (tipoClassificado.startsWith('elogio')) {
+    return 'defina o enquadramento na folha (ação de bravura ou ação meritória) no Registro de Publicações.';
+  }
+  if (tipoClassificado.includes('curso')) {
+    return 'defina o enquadramento na folha (extensão/especialização, graduação/pós-graduação ou fora da folha) no Registro de Publicações.';
+  }
+  return 'confira o enquadramento desta publicação no Registro de Publicações.';
+}
+
 export function normalizarDataPublicacao(valor) {
   const raw = texto(valor);
   const iso = raw.match(/^\d{4}-\d{2}-\d{2}(?=$|T)/)?.[0]
@@ -110,7 +122,7 @@ export function montarSecoesOficiais(militarId, registros, punicoes, periodo, da
     if (!categoria) {
       if (referencia && TIPOS_A_CONFERIR.has(tipoClassificado)) {
         const rotulo = registro.subtipo_geral || registro.tipo_registro || registro.tipo;
-        pendencias.push(`${rotulo} · ${referencia} · confira o enquadramento desta publicação.`);
+        pendencias.push(`${rotulo} · ${referencia} · ${orientarEnquadramento(tipoClassificado)}`);
       }
       continue;
     }
