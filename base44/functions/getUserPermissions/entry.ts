@@ -561,6 +561,23 @@ Deno.serve(async (req) => {
                 role: authUser.role,
             };
 
+        // Permissão exclusiva de correção de publicações: flag no registro User.
+        // Nunca é herdada por impersonação nem por perfil administrativo.
+        let podeCorrigirPublicacoes = false;
+        if (!isImpersonating) {
+            const usuariosFlag = await fetchWithRetry(
+                () => base44.asServiceRole.entities.User.filter(
+                    { email: authUser.email },
+                    undefined,
+                    1,
+                    0,
+                    ['email', 'pode_corrigir_publicacoes'],
+                ),
+                'user.correcao_flag',
+            ).catch(() => []);
+            podeCorrigirPublicacoes = usuariosFlag?.[0]?.pode_corrigir_publicacoes === true;
+        }
+
         const profileMatrixDiagnostics = (perfis || []).map(diagnosticarMatrizPerfil);
         const profileMatrixWarnings = profileMatrixDiagnostics.filter((item) =>
             !item.isCurrentVersion || item.legacyKeys.length > 0 || item.unknownKeys.length > 0
@@ -580,6 +597,7 @@ Deno.serve(async (req) => {
             hasGlobalScope,
             accessMode,
             permissionsResolvedAs,
+            podeCorrigirPublicacoes,
             acessos: acessos || [],
             perfis: perfisMap,
             scope,

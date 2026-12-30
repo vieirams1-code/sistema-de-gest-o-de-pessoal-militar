@@ -63,12 +63,12 @@ export async function listarMilitarIdsEscopo({ isAdmin, hasGlobalScope, getMilit
   return expandirMilitarIdsComMesclados(militarIdsEscopo);
 }
 
-export async function listarLivroPublicacoesEscopo({ purpose = 'CONTROL' } = {}) {
-  return fetchScopedPublicacoesBundle({ purpose });
+export async function listarLivroPublicacoesEscopo({ purpose = 'CONTROL', incluirExcluidas = false } = {}) {
+  return fetchScopedPublicacoesBundle({ purpose, ...(incluirExcluidas ? { incluirExcluidas: true } : {}) });
 }
 
-export async function listarPublicacoesExOfficioEscopo({ purpose = 'CONTROL' } = {}) {
-  const bundle = await listarLivroPublicacoesEscopo({ purpose });
+export async function listarPublicacoesExOfficioEscopo({ purpose = 'CONTROL', incluirExcluidas = false } = {}) {
+  const bundle = await listarLivroPublicacoesEscopo({ purpose, ...(incluirExcluidas ? { incluirExcluidas: true } : {}) });
   return bundle?.publicacoesExOfficio || [];
 }
 

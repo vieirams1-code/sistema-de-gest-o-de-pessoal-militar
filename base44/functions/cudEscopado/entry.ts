@@ -1211,6 +1211,24 @@ async function buscarRegistroExistente(base44, entityName, registroId) {
   }
 }
 
+// Correção de publicação já cadastrada é exclusiva do usuário marcado com a
+// flag `pode_corrigir_publicacoes` no registro User (nem administradores comuns).
+const CAMPOS_EXCLUSIVOS_CORRECAO_PUBLICACAO = new Set([
+  'texto_corrigido_manualmente',
+  'correcao_manual',
+  'excluida_logicamente',
+  'excluida_em',
+  'excluida_por_email',
+  'motivo_exclusao',
+]);
+
+async function possuiPermissaoCorrecaoPublicacao(base44, email) {
+  const usuarios = await base44.asServiceRole.entities.User
+    .filter({ email }, undefined, 1, 0, ['id', 'email', 'pode_corrigir_publicacoes'])
+    .catch(() => []);
+  return usuarios?.[0]?.pode_corrigir_publicacoes === true;
+}
+
 import { syncJisoPublication, validatePublication, publicationStatus } from '../../shared/jisoRules.ts';
 import { operarPublicacaoColetiva } from '../../shared/publicacoesColetivas.ts';
 import { operarModeloNotaColetiva } from '../../shared/modelosNotaColetiva.ts';
@@ -1291,6 +1309,22 @@ export default async function(req) {
     // Bypass funcional cabe apenas ao administrador real da plataforma e
     // nunca deve ser herdado pelo usuário efetivo durante impersonação.
     const targetIsAdmin = !isImpersonating && authIsAdminByRole;
+
+    // Correção/exclusão lógica de publicação já cadastrada: exclusiva da flag
+    // `pode_corrigir_publicacoes`. Aplica-se a TODOS, inclusive admin.
+    if (entityName === 'PublicacaoExOfficio' && (operation === 'update' || operation === 'delete')) {
+      const tocaCorrecaoExclusiva = Object.keys(data || {})
+        .some((chave) => CAMPOS_EXCLUSIVOS_CORRECAO_PUBLICACAO.has(chave));
+      if (tocaCorrecaoExclusiva && !(await possuiPermissaoCorrecaoPublicacao(base44, authUser.email))) {
+        return Response.json(
+          {
+            error: 'Acesso negado: correção de publicações é exclusiva do usuário autorizado.',
+            requiredPermission: 'pode_corrigir_publicacoes',
+          },
+          { status: 403 },
+        );
+      }
+    }
 
     if (entityName === 'ModeloNotaColetiva') {
       return operarModeloNotaColetiva({ base44, operation, registroId, data, permitido: targetIsAdmin || targetPerms.actions?.gerir_templates === true });

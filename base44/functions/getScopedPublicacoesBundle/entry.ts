@@ -156,6 +156,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const purpose = String(body?.purpose || 'CONTROL').trim().toUpperCase();
+    const incluirExcluidas = body?.incluirExcluidas === true;
     const config = PURPOSES[purpose];
     if (!config) return erro(400, 'Finalidade de leitura inválida.');
 
@@ -231,6 +232,11 @@ Deno.serve(async (req) => {
 
     const registrosLivro = deduplicar(registrosLivroBase || []);
     publicacoesExOfficio = deduplicar(publicacoesExOfficio || []);
+    // Duplicatas excluídas logicamente ficam fora das listas operacionais,
+    // salvo quando a tela pede explicitamente para exibi-las (recuperação).
+    if (!incluirExcluidas) {
+      publicacoesExOfficio = publicacoesExOfficio.filter((registro: any) => registro?.excluida_logicamente !== true);
+    }
     const militares = await listarMilitaresApoio(base44, [...registrosLivro, ...publicacoesExOfficio]);
 
     return Response.json({

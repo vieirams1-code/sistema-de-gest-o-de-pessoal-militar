@@ -6,9 +6,12 @@ import { base44 } from '@/api/base44Client';
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { FileText, Search, Plus, Clock, CheckCircle, AlertCircle, ShieldAlert, BookOpenText , Sparkles, LayoutGrid, Inbox } from 'lucide-react';
+import { FileText, Search, Plus, Clock, CheckCircle, AlertCircle, ShieldAlert, BookOpenText , Sparkles, LayoutGrid, Inbox, Archive } from 'lucide-react';
+import { restaurarPublicacaoCorrigida } from '@/services/correcaoPublicacaoClient';
 import PublicacaoCard from '@/components/publicacao/PublicacaoCard';
 import FamiliaPublicacaoPanel from '@/components/publicacao/FamiliaPublicacaoPanel';
+import CorrecaoPublicacaoModal from '@/components/publicacao/CorrecaoPublicacaoModal';
+import ExcluirDuplicataPublicacaoDialog from '@/components/publicacao/ExcluirDuplicataPublicacaoDialog';
 import { createPageUrl } from '@/utils';
 import { useCurrentUser } from '@/components/auth/useCurrentUser';
 import { buildPublicacoesScopeKey, publicacoesQueryKeys } from '@/lib/publicacoesQueryKeys';
@@ -382,11 +385,15 @@ export default function Publicacoes() {
   const [abaOrigemAtiva, setAbaOrigemAtiva] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [exibirPublicados, setExibirPublicados] = useState(false);
+  const [exibirExcluidas, setExibirExcluidas] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [familiaPanel, setFamiliaPanel] = useState({ open: false, registro: null });
+  const [correcaoPanel, setCorrecaoPanel] = useState({ open: false, registro: null });
+  const [duplicataPanel, setDuplicataPanel] = useState({ open: false, registro: null });
   const {
     user,
     isAdmin,
+    podeCorrigirPublicacoes,
     hasGlobalScope,
     modoAcesso,
     userEmail,
@@ -427,9 +434,9 @@ export default function Publicacoes() {
   });
 
   const { data: publicacoesExOfficio = [], isLoading: loadingExOfficio } = useQuery({
-    queryKey: publicacoesExOfficioQueryKey,
+    queryKey: [...publicacoesExOfficioQueryKey, { incluirExcluidas: exibirExcluidas }],
     queryFn: async () => {
-      const publicacoes = await listarPublicacoesExOfficioEscopo({ purpose: 'CONTROL' });
+      const publicacoes = await listarPublicacoesExOfficioEscopo({ purpose: 'CONTROL', incluirExcluidas: exibirExcluidas });
       const sincronizadas = await sincronizarStatusPublicacoesComBgCompleto(publicacoes);
       if (sincronizadas > 0) {
         queryClient.invalidateQueries({ queryKey: rpListaQueryKey, exact: true });
@@ -450,15 +457,16 @@ export default function Publicacoes() {
   const registrosLivro = useMemo(() => contratoLivro?.registros_livro || [], [contratoLivro]);
   const todosRegistros = useMemo(() => {
     const normalizados = [...registrosLivro, ...publicacoesExOfficio, ...atestados]
+      .filter((registro) => exibirExcluidas || registro?.excluida_logicamente !== true)
       .map(normalizarRegistro)
       .sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
     return enriquecerMarcadoresFamilia(normalizados);
-  }, [registrosLivro, publicacoesExOfficio, atestados]);
+  }, [registrosLivro, publicacoesExOfficio, atestados, exibirExcluidas]);
 
   const refrescarDadosPublicacoes = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: registrosLivroQueryKey, exact: true }),
-      queryClient.invalidateQueries({ queryKey: publicacoesExOfficioQueryKey, exact: true }),
+      queryClient.invalidateQueries({ queryKey: publicacoesExOfficioQueryKey }),
       queryClient.invalidateQueries({ queryKey: atestadosPublicacaoQueryKey, exact: true }),
       queryClient.invalidateQueries({ queryKey: rpListaQueryKey, exact: true }),
       queryClient.invalidateQueries({ queryKey: ['atestados'] }),
@@ -831,6 +839,15 @@ export default function Publicacoes() {
                 <CheckCircle className="mr-2 h-4 w-4" />
                 {exibirPublicados ? 'Ocultar publicados' : 'Exibir publicados'}
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className={`h-11 w-full justify-start rounded-xl border-slate-200 ${exibirExcluidas ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+                onClick={() => setExibirExcluidas((valorAtual) => !valorAtual)}
+              >
+                <Archive className="mr-2 h-4 w-4" />
+                {exibirExcluidas ? 'Ocultar excluídas' : 'Exibir excluídas'}
+              </Button>
               <p className="text-xs text-slate-500">Por padrão, a lista mostra apenas registros aguardando nota/publicação.</p>
             </div>
             <div className="space-y-2">
@@ -888,6 +905,9 @@ export default function Publicacoes() {
                         canAccessAction={canAccessAction}
                         canAcessarProcedimentos={canAccessModule('controle_processos') && canAccessAction('visualizar_controle_processos')}
                         isAdmin={isAdmin}
+                        podeCorrigirPublicacoes={podeCorrigirPublicacoes}
+                        onCorrigir={(registro) => setCorrecaoPanel({ open: true, registro })}
+                        onExcluirDuplicata={(registro) => setDuplicataPanel({ open: true, registro })}
                       />
                     ))}
                   </div>
@@ -904,6 +924,20 @@ export default function Publicacoes() {
           <FamiliaPublicacaoPanel registro={familiaPanel.registro} todosRegistros={todosRegistros} onClose={() => setFamiliaPanel({ open: false, registro: null })} />
         </>
       )}
+
+      <CorrecaoPublicacaoModal
+        open={correcaoPanel.open}
+        registro={correcaoPanel.registro}
+        onClose={() => setCorrecaoPanel({ open: false, registro: null })}
+        onSaved={async () => { await refrescarDadosPublicacoes(); }}
+      />
+
+      <ExcluirDuplicataPublicacaoDialog
+        open={duplicataPanel.open}
+        registro={duplicataPanel.registro}
+        onClose={() => setDuplicataPanel({ open: false, registro: null })}
+        onSaved={async () => { await refrescarDadosPublicacoes(); }}
+      />
     </div>
   );
 }

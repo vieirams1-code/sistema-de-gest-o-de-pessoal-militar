@@ -501,6 +501,7 @@ export function useCurrentUser() {
     isSuperAdmin: superAdmin,
     permissions: permissionsObject,
     canAccessAll: hasAbsoluteAccess,
+    podeCorrigirPublicacoes: data?.podeCorrigirPublicacoes === true,
 
     // Estado
     isLoading,
