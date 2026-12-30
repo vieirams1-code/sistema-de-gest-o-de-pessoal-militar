@@ -312,6 +312,22 @@ export default async function (req) {
       if (motivo.length < 5) {
         return Response.json({ error: 'Informe o motivo da restauração (mínimo 5 caracteres).' }, { status: 400 });
       }
+      // Restaurar devolve a nota ao uso: se outra publicação ativa já detém o
+      // mesmo número, a restauração recriaria a duplicidade e é bloqueada.
+      if (normalizarNota(publicacao?.nota_para_bg)) {
+        const unicidade = await validarUnicidadeNotaPublicacao({
+          base44,
+          entityName: 'PublicacaoExOfficio',
+          nota: publicacao.nota_para_bg,
+          registroAtual: publicacao,
+          usuario: user,
+          operacao: 'restaurar',
+          origem: 'corrigirPublicacaoGateway',
+        });
+        if (!unicidade.ok) {
+          return Response.json({ error: unicidade.mensagem, code: unicidade.code, existente: unicidade.existente }, { status: 409 });
+        }
+      }
       const agora = new Date().toISOString();
       const resultado = await base44.asServiceRole.entities.PublicacaoExOfficio.update(publicacaoId, {
         excluida_logicamente: false,
