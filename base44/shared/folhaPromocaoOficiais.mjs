@@ -26,6 +26,9 @@ const TIPOS = new Map([
   ['punicao disciplinar', 'punicao'],
   ['elogio por acao de bravura', 'elogio_bravura'],
   ['elogio por acao meritoria', 'elogio_meritorio'],
+  ['elogio individual', 'elogio_meritorio'],
+  ['elogio coletivo', 'elogio_meritorio'],
+  ['elogio', 'elogio_meritorio'],
   ['curso de extensao ou especializacao', 'curso'],
 ]);
 const CAMPOS = new Map([
@@ -35,19 +38,16 @@ const CAMPOS = new Map([
   ['elogio_meritorio', 'elogios'],
   ['curso', 'cursosExtensao'],
 ]);
-const TIPOS_A_CONFERIR = new Set(['elogio individual', 'elogio coletivo', 'elogio', 'curso/estagio', 'cursos / estagios / capacitacoes', 'curso de graduacao ou pos graduacao']);
+const TIPOS_A_CONFERIR = new Set(['curso/estagio', 'cursos / estagios / capacitacoes', 'curso de graduacao ou pos graduacao']);
 const DOEMS = 'registro de publicacao doems';
 
-// Orienta o operador sobre o enquadramento que falta, já que o tipo da publicação
-// (elogio genérico ou curso) não determina sozinho a seção da folha de oficiais.
+// Orienta o operador quando o tipo da publicação não corresponde a nenhuma seção
+// da folha de oficiais. Elogios já entram automaticamente como ação meritória.
 function orientarEnquadramento(tipoClassificado) {
-  if (tipoClassificado.startsWith('elogio')) {
-    return 'defina o enquadramento na folha (ação de bravura ou ação meritória) no Registro de Publicações.';
-  }
   if (tipoClassificado.includes('curso')) {
-    return 'defina o enquadramento na folha (extensão/especialização, graduação/pós-graduação ou fora da folha) no Registro de Publicações.';
+    return 'a seção 4 da folha abrange apenas cursos de extensão ou especialização; confira se este curso deve constar.';
   }
-  return 'confira o enquadramento desta publicação no Registro de Publicações.';
+  return 'este tipo de publicação não entra automaticamente na Folha de Alteração de Oficiais.';
 }
 
 export function normalizarDataPublicacao(valor) {
