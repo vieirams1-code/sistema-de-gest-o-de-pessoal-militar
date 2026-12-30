@@ -26,6 +26,11 @@
         "Subgrupamento"
       ],
       "description": "Tipo do escopo: Grupamento (acesso a todos os subgrupamentos filhos) ou Subgrupamento (acesso restrito)"
+    },
+    "pode_corrigir_publicacoes": {
+      "type": "boolean",
+      "default": false,
+      "description": "Permiss\u00e3o exclusiva para corrigir publica\u00e7\u00f5es j\u00e1 cadastradas (texto integral, tipo, militar vinculado e campos estruturados) e excluir duplicatas com registro de auditoria."
     }
   },
   "required": [

@@ -328,16 +328,24 @@
     },
     "folha_oficiais_classificacao": {
       "type": "string",
-      "enum": ["automatico", "trabalho_profissional", "punicao", "elogio_bravura", "elogio_meritorio", "curso", "fora_da_folha"],
-      "description": "Enquadramento do ato na Folha de Alteração de Oficiais."
+      "enum": [
+        "automatico",
+        "trabalho_profissional",
+        "punicao",
+        "elogio_bravura",
+        "elogio_meritorio",
+        "curso",
+        "fora_da_folha"
+      ],
+      "description": "Enquadramento do ato na Folha de Altera\u00e7\u00e3o de Oficiais."
     },
     "folha_oficiais_posto_punicao": {
       "type": "string",
-      "description": "Posto ou graduação em que a punição foi aplicada, conforme o ato publicado."
+      "description": "Posto ou gradua\u00e7\u00e3o em que a puni\u00e7\u00e3o foi aplicada, conforme o ato publicado."
     },
     "trabalho_profissional_titulo": {
       "type": "string",
-      "description": "Título do trabalho profissional reconhecido pela publicação."
+      "description": "T\u00edtulo do trabalho profissional reconhecido pela publica\u00e7\u00e3o."
     },
     "curso_instituicao": {
       "type": "string",
@@ -356,6 +364,31 @@
       "type": "string",
       "format": "date",
       "description": "Data de t\u00e9rmino do per\u00edodo de realiza\u00e7\u00e3o do curso."
+    },
+    "texto_corrigido_manualmente": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marca que o texto de publica\u00e7\u00e3o foi corrigido manualmente e n\u00e3o deve ser regenerado pelo template."
+    },
+    "correcao_manual": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "\u00daltima corre\u00e7\u00e3o manual registrada (usu\u00e1rio, data/hora e motivo)."
+    },
+    "excluida_logicamente": {
+      "type": "boolean",
+      "default": false,
+      "description": "Registro duplicado exclu\u00eddo logicamente; permanece recuper\u00e1vel."
+    },
+    "excluida_em": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "excluida_por_email": {
+      "type": "string"
+    },
+    "motivo_exclusao": {
+      "type": "string"
     }
   },
   "required": [
