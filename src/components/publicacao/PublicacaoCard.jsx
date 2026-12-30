@@ -18,7 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, ArrowRight, Calendar, Check, ChevronDown, ChevronUp, Copy, FileText, Pause, Pencil, Save, Shield, Trash2, X, ExternalLink, Download } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calendar, Check, ChevronDown, ChevronUp, Copy, FileText, Pause, Pencil, RotateCcw, Save, Shield, Trash2, X, ExternalLink, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { getRPTipoLabel } from '@/components/rp/rpTiposConfig';
 import { getLivroTextoPublicacaoRegistro } from '@/components/livro/livroService';
@@ -77,7 +77,7 @@ function formatDate(value) {
 }
 
 
-export default function PublicacaoCard({ registro, onUpdate, onDelete, onVerFamilia, canAccessAction = () => false, canAcessarProcedimentos = false, isAdmin = false, podeCorrigirPublicacoes = false, onCorrigir, onExcluirDuplicata }) {
+export default function PublicacaoCard({ registro, onUpdate, onDelete, onVerFamilia, canAccessAction = () => false, canAcessarProcedimentos = false, isAdmin = false, podeCorrigirPublicacoes = false, onCorrigir, onExcluirDuplicata, onRestaurar }) {
   const [isEditingBg, setIsEditingBg] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showTextoPublicacao, setShowTextoPublicacao] = useState(false);
@@ -193,6 +193,9 @@ export default function PublicacaoCard({ registro, onUpdate, onDelete, onVerFami
             )}
             {registro.texto_corrigido_manualmente && (
               <Badge className="border-indigo-200 bg-indigo-50 text-indigo-700">Texto corrigido manualmente</Badge>
+            )}
+            {registro.excluida_logicamente && (
+              <Badge className="border-slate-300 bg-slate-100 text-slate-600">Excluída logicamente</Badge>
             )}
             <Badge className={statusColors[registro.status_calculado || currentStatus] || statusColors[currentStatus]}>
               {registro.status_calculado || currentStatus}
@@ -316,12 +319,17 @@ export default function PublicacaoCard({ registro, onUpdate, onDelete, onVerFami
             {showTextoPublicacao ? <ChevronUp className="mr-2 h-4 w-4" /> : <ChevronDown className="mr-2 h-4 w-4" />}
             {showTextoPublicacao ? 'Recolher texto' : 'Expandir texto'}
           </Button>
-          {podeCorrigirPublicacoes && origemTipo === 'ex-officio' && onCorrigir && (
+          {podeCorrigirPublicacoes && origemTipo === 'ex-officio' && !registro.excluida_logicamente && onCorrigir && (
             <Button variant="outline" size="sm" onClick={() => onCorrigir(registro)}>
               <Pencil className="mr-2 h-4 w-4" /> Corrigir publicação
             </Button>
           )}
-          {podeCorrigirPublicacoes && origemTipo === 'ex-officio' && onExcluirDuplicata && (
+          {podeCorrigirPublicacoes && origemTipo === 'ex-officio' && registro.excluida_logicamente && onRestaurar && (
+            <Button variant="outline" size="sm" onClick={() => onRestaurar(registro)}>
+              <RotateCcw className="mr-2 h-4 w-4" /> Restaurar publicação
+            </Button>
+          )}
+          {podeCorrigirPublicacoes && origemTipo === 'ex-officio' && !registro.excluida_logicamente && onExcluirDuplicata && (
             <Button variant="outline" size="sm" onClick={() => onExcluirDuplicata(registro)}>
               <Trash2 className="mr-2 h-4 w-4" /> Excluir duplicata
             </Button>

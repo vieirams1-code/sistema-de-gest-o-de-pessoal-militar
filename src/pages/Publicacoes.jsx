@@ -754,6 +754,17 @@ export default function Publicacoes() {
     deleteMutation.mutate({ id, tipo, registro });
   };
 
+  const handleRestaurar = async (registro) => {
+    const motivo = window.prompt('Motivo da restauração (mínimo 5 caracteres):');
+    if (!motivo || motivo.trim().length < 5) return;
+    try {
+      await restaurarPublicacaoCorrigida({ publicacaoId: registro.id, motivo: motivo.trim() });
+      await refrescarDadosPublicacoes();
+    } catch (error) {
+      alert(error?.message || 'Falha ao restaurar publicação.');
+    }
+  };
+
   const grupos = [
     { key: STATUS_PUBLICACAO.AGUARDANDO_NOTA, label: STATUS_PUBLICACAO.AGUARDANDO_NOTA, color: 'text-amber-700', border: 'border-amber-300', bg: 'bg-amber-50' },
     { key: STATUS_PUBLICACAO.AGUARDANDO_PUBLICACAO, label: STATUS_PUBLICACAO.AGUARDANDO_PUBLICACAO, color: 'text-blue-700', border: 'border-blue-300', bg: 'bg-blue-50' },
@@ -908,6 +919,7 @@ export default function Publicacoes() {
                         podeCorrigirPublicacoes={podeCorrigirPublicacoes}
                         onCorrigir={(registro) => setCorrecaoPanel({ open: true, registro })}
                         onExcluirDuplicata={(registro) => setDuplicataPanel({ open: true, registro })}
+                        onRestaurar={handleRestaurar}
                       />
                     ))}
                   </div>
