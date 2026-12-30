@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { normalizarNota, validarUnicidadeNotaPublicacao } from '../../shared/publicacoesUnicidade.ts';
 
 // =====================================================================
 // criarDescontoFeriasGateway — Fase 1 (Fundação e Gateway)
@@ -156,6 +157,25 @@ Deno.serve(async (req) => {
     }
 
     const dataFim = calcDataFim(dataInicio, dias);
+
+    // ---- 0) Trava de unicidade da nota para BG ----
+    if (normalizarNota(notaParaBg)) {
+      const unicidade = await validarUnicidadeNotaPublicacao({
+        base44,
+        entityName: 'PublicacaoExOfficio',
+        nota: notaParaBg,
+        registroAtual: null,
+        usuario: authUser,
+        operacao: 'create',
+        origem: 'desconto_ferias',
+      });
+      if (!unicidade.ok) {
+        return Response.json(
+          { error: unicidade.mensagem, code: unicidade.code, existente: unicidade.existente },
+          { status: 409 },
+        );
+      }
+    }
 
     // ---- 1) Criar PublicacaoExOfficio ----
     const statusPublicacao = calcStatusPublicacao({ numero_bg: numeroBg, data_bg: dataBg, nota_para_bg: notaParaBg });

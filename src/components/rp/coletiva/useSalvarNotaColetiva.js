@@ -11,7 +11,12 @@ export default function useSalvarNotaColetiva(onSuccess) {
       const effectiveEmail = getEffectiveEmail();
       if (effectiveEmail) {
         const res = await base44.functions.invoke('cudEscopado', { entityName: 'PublicacaoExOfficio', operation: excluir ? 'delete' : id ? 'update' : 'create', registroId: id || null, data, effectiveEmail });
-        if (res.data?.error) throw new Error(res.data.error);
+        if (res.data?.error) {
+          const erro = new Error(res.data.error);
+          if (res.data.code) erro.code = res.data.code;
+          if (res.data.existente) erro.existente = res.data.existente;
+          throw erro;
+        }
         return res.data.data;
       }
       return excluir ? excluirEscopado('PublicacaoExOfficio', id) : id ? atualizarEscopado('PublicacaoExOfficio', id, data) : criarEscopado('PublicacaoExOfficio', data);

@@ -147,7 +147,11 @@ async function invocar(payload) {
 
   const body = response?.data ?? response;
   if (body?.error) {
-    throw new Error(body.error);
+    const e = new Error(body.error);
+    // Preserva dados de conflito (ex.: nota duplicada) para a tela.
+    if (body?.code) e.code = body.code;
+    if (body?.existente) e.existente = body.existente;
+    throw e;
   }
   return body;
 }

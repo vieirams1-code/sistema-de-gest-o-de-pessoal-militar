@@ -1,6 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { TIPOS_RP_PROCEDIMENTO, TIPOS_RP_SEM_MILITAR } from '../../shared/publicacoesProcedimento.ts';
 import {
+  ENTIDADES_PUBLICACAO_COM_NOTA,
+  buscarPorTokenIdempotencia,
+  normalizarNota,
+  validarUnicidadeNotaPublicacao,
+} from '../../shared/publicacoesUnicidade.ts';
+import {
   calcularRenovacaoContrato, contratoDesignacaoDeterminado, lerDataCivilContrato, periodoCobertoPeloContratoDeterminado,
 } from '../../shared/contratoDesignacaoVigencia.js';
 
@@ -2264,6 +2270,63 @@ export default async function(req) {
         }
       }
     }
+    // ---- Idempotência do salvamento ----
+    // Reenvio do mesmo formulário (clique duplo, retry após erro de rede ou
+    // rate limit) devolve o registro já criado em vez de duplicá-lo.
+    if (operation === 'create' && dataValidada?.token_idempotencia) {
+      const jaCriado = await buscarPorTokenIdempotencia({
+        base44,
+        entityName,
+        token: dataValidada.token_idempotencia,
+      });
+      if (jaCriado) {
+        return Response.json({
+          ok: true,
+          entityName,
+          operation,
+          registroId: jaCriado.id,
+          data: jaCriado,
+          idempotente: true,
+          meta: {
+            authUserEmail: authUser.email,
+            effectiveUserEmail: targetEmail,
+            isImpersonating,
+            targetIsAdmin,
+            militarAlvoId,
+            generatedAt: new Date().toISOString(),
+          },
+        });
+      }
+    }
+
+    // ---- Trava de unicidade da nota para BG ----
+    // Vale na criação e na alteração do número da nota. Publicações excluídas
+    // logicamente não contam; a família (coletiva e vínculos) compartilha o número.
+    if (ENTIDADES_PUBLICACAO_COM_NOTA.includes(entityName)) {
+      const notaNova = normalizarNota(dataValidada?.nota_para_bg);
+      const notaAtual = normalizarNota(registroExistente?.nota_para_bg);
+      const deveValidarNota = operation === 'create'
+        ? Boolean(notaNova)
+        : Boolean(notaNova) && notaNova !== notaAtual;
+      if (deveValidarNota) {
+        const unicidade = await validarUnicidadeNotaPublicacao({
+          base44,
+          entityName,
+          nota: dataValidada.nota_para_bg,
+          registroAtual: registroExistente,
+          usuario: authUser,
+          operacao: operation,
+          origem: 'cudEscopado',
+        });
+        if (!unicidade.ok) {
+          return Response.json(
+            { error: unicidade.mensagem, code: unicidade.code, existente: unicidade.existente },
+            { status: 409 },
+          );
+        }
+      }
+    }
+
     // ---- Execução com service role ----
     const entity = getEntity(base44, entityName);
     let resultado = null;

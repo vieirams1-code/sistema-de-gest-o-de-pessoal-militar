@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { assertEditable, DECISION_FIELDS, MANAGEMENT_FIELDS, projectJiso, validateJiso, validatePublication, publicationActive, publicationStatus, publicationPatch, syncJisoChecklist } from '../../shared/jisoRules.ts';
+import { validarUnicidadeNotaPublicacao } from '../../shared/publicacoesUnicidade.ts';
 
 const OPEN_STATUSES = new Set(['Rascunho', 'Aguardando Agendamento', 'Agendada', 'Realizada', 'Resultado Registrado']);
 const JISO_FIELDS = new Set([
@@ -533,6 +534,19 @@ Deno.serve(async (req) => {
       if (publicationState === 'Publicado' && !perm.isAdmin && authz.actions?.publicar_bg !== true) return error(403, 'FORBIDDEN_BG', 'Permissão publicar_bg é obrigatória para informar BG.');
       const legacyPublications = await base44.asServiceRole.entities.PublicacaoExOfficio.filter({ militar_id: jiso.militar_id, tipo: 'Ata JISO' }, '-created_date', 500, 0);
       if (legacyPublications.some((item: any) => !item.jiso_id && publicationActive(item) && (item.atestados_jiso_ids || []).some((id: string) => atestadoIds.includes(id)))) return error(409, 'ATA_LEGADO_EXISTENTE', 'Já existe ata para os atestados. Reconcilie o vínculo legado antes de publicar novamente.');
+      // Trava de unicidade da nota para BG: a mesma nota não pode gerar duas publicações.
+      if (asText(input.nota_para_bg)) {
+        const unicidade = await validarUnicidadeNotaPublicacao({
+          base44,
+          entityName: 'PublicacaoExOfficio',
+          nota: input.nota_para_bg,
+          registroAtual: null,
+          usuario: auditUser,
+          operacao: 'create',
+          origem: 'publicar_ata_jiso',
+        });
+        if (!unicidade.ok) return error(409, unicidade.code, unicidade.mensagem, { existente: unicidade.existente });
+      }
       const publicacao = await base44.asServiceRole.entities.PublicacaoExOfficio.create({
         tipo: 'Ata JISO',
         jiso_id: jisoId,

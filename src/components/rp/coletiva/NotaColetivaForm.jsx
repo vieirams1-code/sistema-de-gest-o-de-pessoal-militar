@@ -8,6 +8,7 @@ import useSalvarNotaColetiva from '@/components/rp/coletiva/useSalvarNotaColetiv
 import ExcluirNotaColetivaDialog from '@/components/rp/coletiva/ExcluirNotaColetivaDialog';
 import NotaColetivaTexto from '@/components/rp/coletiva/NotaColetivaTexto';
 import ModelosNotaColetivaManager from '@/components/rp/coletiva/ModelosNotaColetivaManager';
+import NotaDuplicadaDialog from '@/components/publicacao/NotaDuplicadaDialog';
 import useComposicaoNotaColetiva from '@/components/rp/coletiva/useComposicaoNotaColetiva';
 
 export default function NotaColetivaForm({ registro, canAccessAction, tipos }) {
@@ -26,6 +27,13 @@ export default function NotaColetivaForm({ registro, canAccessAction, tipos }) {
     setSalvo(result); setDados(prev => ({ ...prev, ...result })); setMilitares(result.militares_vinculados || []); setRegenerar(false); setConfirmado(false); setMensagem('Nota coletiva salva. Uma única publicação está vinculada a todos os militares selecionados.');
   });
   const editavel = canAccessAction(salvo ? 'editar_publicacoes' : 'adicionar_publicacoes');
+  const conflitoNota = mutation.error?.code === 'NOTA_DUPLICADA' ? mutation.error.existente : null;
+  const vincularAoExistente = () => {
+    if (!conflitoNota?.id) return;
+    const existentes = (conflitoNota.militares_vinculados || []).map(m => String(m.militar_id)).filter(Boolean);
+    const ids = [...new Set([...existentes, ...militares.map(m => String(m.militar_id))])];
+    mutation.mutate({ id: conflitoNota.id, dados: {}, militares: ids.map(id => ({ militar_id: id })), token: token.current });
+  };
   const change = (key, value) => { setDados(prev => ({ ...prev, [key]: value, ...(key === 'tipo' ? { modelo_coletivo_id: '' } : {}), ...(key === 'modo_texto_coletivo' && value === 'livre' ? { texto_publicacao: composicao.texto || prev.texto_publicacao } : {}) })); if (['modo_texto_coletivo', 'cabecalho_coletiva'].includes(key)) setRegenerar(true); setConfirmado(false); setMensagem(''); };
   const submit = e => { e.preventDefault(); if (!bloqueado && !mutation.isPending && editavel && confirmado && militares.length) mutation.mutate({ id: salvo?.id, dados: { ...dados, texto_publicacao: composicao.texto }, militares: composicao.ids ? composicao.ids.map(id => militares.find(m => String(m.militar_id) === id)) : militares, token: token.current }); };
   return <div className="mx-auto max-w-4xl p-4 md:p-8 space-y-5 text-foreground">
@@ -46,5 +54,13 @@ export default function NotaColetivaForm({ registro, canAccessAction, tipos }) {
       </div>
     </form>
     <NotaColetivaVinculos registro={salvo} />
+    <NotaDuplicadaDialog
+      open={Boolean(conflitoNota)}
+      conflito={conflitoNota}
+      onClose={() => mutation.reset()}
+      onVincularMilitares={vincularAoExistente}
+      vincularLabel={`Vincular ${militares.length} militar(es) à publicação existente`}
+      vincularPendente={mutation.isPending}
+    />
   </div>;
 }

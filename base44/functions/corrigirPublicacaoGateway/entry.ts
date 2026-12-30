@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { normalizarNota, validarUnicidadeNotaPublicacao } from '../../shared/publicacoesUnicidade.ts';
 
 // =====================================================================
 // corrigirPublicacaoGateway
@@ -164,6 +165,26 @@ export default async function (req) {
 
       if (Object.prototype.hasOwnProperty.call(alteracoes, 'status') && !STATUS_VALIDOS.includes(String(alteracoes.status))) {
         return Response.json({ error: 'Status inválido para publicação.' }, { status: 400 });
+      }
+
+      // Trava de unicidade: alterar a nota para um número já usado é bloqueado.
+      if (Object.prototype.hasOwnProperty.call(alteracoes, 'nota_para_bg')
+        && normalizarNota(alteracoes.nota_para_bg) !== normalizarNota(publicacao.nota_para_bg)) {
+        const unicidade = await validarUnicidadeNotaPublicacao({
+          base44,
+          entityName: 'PublicacaoExOfficio',
+          nota: alteracoes.nota_para_bg,
+          registroAtual: publicacao,
+          usuario: user,
+          operacao: 'update',
+          origem: 'correcao_publicacao',
+        });
+        if (!unicidade.ok) {
+          return Response.json(
+            { error: unicidade.mensagem, code: unicidade.code, existente: unicidade.existente },
+            { status: 409 },
+          );
+        }
       }
 
       const militarIdNovo = Object.prototype.hasOwnProperty.call(alteracoes, 'militar_id')

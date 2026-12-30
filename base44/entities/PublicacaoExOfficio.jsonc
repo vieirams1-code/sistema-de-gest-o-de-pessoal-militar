@@ -70,6 +70,18 @@
         "additionalProperties": true
       }
     },
+    "historico_publicacao": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "Trilha de auditoria da publica\u00e7\u00e3o: cria\u00e7\u00e3o, edi\u00e7\u00e3o, mudan\u00e7a de status e bloqueios operacionais (inclusive tentativa de nota duplicada)."
+    },
+    "token_idempotencia": {
+      "type": "string",
+      "description": "Token do salvamento para impedir registro duplicado em reenvios (clique duplo, retry ap\u00f3s erro de rede ou rate limit)."
+    },
     "tipo": {
       "type": "string",
       "description": "Tipo do cat\u00e1logo RP ou personalizado. Na modalidade coletiva, classifica\u00e7\u00e3o exclusivamente documental."
@@ -282,7 +294,7 @@
     },
     "tornada_sem_efeito_por_id": {
       "type": "string",
-      "description": "ID da publica\u00e7\u00e3o que tornou esta sem efeito"
+      "description": "ID da publica\u00e7\u00e3o que tornou esta publica\u00e7\u00e3o sem efeito"
     },
     "classificacao_original_legado": {
       "type": "string",

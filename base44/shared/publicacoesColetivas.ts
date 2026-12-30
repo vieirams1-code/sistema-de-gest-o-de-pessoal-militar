@@ -1,3 +1,5 @@
+import { normalizarNota, validarUnicidadeNotaPublicacao } from './publicacoesUnicidade.ts';
+
 export function idsPublicacao(registro = {}) {
   return registro.coletiva === true ? [...new Set((registro.militares_ids || []).map(String))] : [String(registro.militar_id || '')].filter(Boolean);
 }
@@ -51,6 +53,26 @@ export async function operarPublicacaoColetiva({ base44, operation, data, regist
     return { militar_id: id, militar_nome: m.nome_completo || '', militar_posto: m.posto_graduacao || '', militar_matricula: m.matricula || '', militar_quadro: m.quadro || '' };
   });
   const status = merged.numero_bg && merged.data_bg ? 'Publicado' : merged.nota_para_bg ? 'Aguardando Publicação' : 'Aguardando Nota';
+  // Trava de unicidade: a mesma nota nunca gera duas publicações. Se a nota já
+  // existe em outra publicação, o salvamento é bloqueado e a tela oferece abrir
+  // o registro existente para acrescentar os militares que faltarem.
+  const notaMerged = normalizarNota(merged.nota_para_bg);
+  const notaAtualColetiva = normalizarNota(registro?.nota_para_bg);
+  const deveValidarNota = operation === 'create'
+    ? Boolean(notaMerged)
+    : Boolean(notaMerged) && notaMerged !== notaAtualColetiva;
+  if (deveValidarNota) {
+    const unicidade = await validarUnicidadeNotaPublicacao({
+      base44,
+      entityName: 'PublicacaoExOfficio',
+      nota: merged.nota_para_bg,
+      registroAtual: registro || null,
+      usuario: { id: userId, email },
+      operacao: operation,
+      origem: 'nota_coletiva',
+    });
+    if (!unicidade.ok) return Response.json({ error: unicidade.mensagem, code: unicidade.code, existente: unicidade.existente }, { status: 409 });
+  }
   if (registro?.status === 'Publicado' && status !== 'Publicado' && !admin) return erro('Somente o administrador pode reverter os dados de uma publicação já publicada.', 403);
   const historico = [...(registro?.historico_coletiva || []), { acao: operation, usuario_id: userId, usuario_email: email, data: new Date().toISOString(), militares_antes: antigos, militares_depois: ids, status_antes: registro?.status || '', status_depois: status, campos_alterados: Object.keys(seguro), antes: Object.fromEntries(camposPermitidos.map(k => [k, registro?.[k] ?? null])), depois: Object.fromEntries(camposPermitidos.map(k => [k, merged[k] ?? null])) }];
   const final = { ...seguro, coletiva: true, militares_ids: ids, militares_vinculados: vinculos, militar_id: '', militar_nome: 'Nota coletiva · ' + ids.length + ' militares', militar_posto: '', militar_matricula: '', status, historico_coletiva: historico };

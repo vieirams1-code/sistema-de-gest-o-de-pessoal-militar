@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { ArrowLeft, Save, BookOpenText, Search, Upload, Download, Trash2, FileText } from 'lucide-react';
 import MilitarSelector from '@/components/atestado/MilitarSelector';
 import NotaColetivaForm from '@/components/rp/coletiva/NotaColetivaForm';
+import NotaDuplicadaDialog from '@/components/publicacao/NotaDuplicadaDialog';
 import RPSpecificFieldsLivro from '@/components/rp/RPSpecificFieldsLivro';
 import RPSpecificFieldsExOfficio from '@/components/rp/RPSpecificFieldsExOfficio';
 import RPFolhaOficiaisCampos from '@/components/rp/RPFolhaOficiaisCampos';
@@ -319,6 +320,10 @@ export default function CadastrarRegistroRP() {
   const [moduloOrigemEdicao, setModuloOrigemEdicao] = useState(null);
   const [textoEditadoManualmente, setTextoEditadoManualmente] = useState(false);
   const isSubmittingRef = useRef(false);
+  // Token do salvamento: o mesmo formulário reenviado (clique duplo, retry após
+  // erro de rede/rate limit) é reconhecido no backend e não cria duplicata.
+  const tokenIdempotenciaRef = useRef(crypto.randomUUID());
+  const [conflitoNota, setConflitoNota] = useState(null);
 
   const militarIdSelecionado = String(formData.militar_id || '').trim();
   const isRegistroPublicacaoDOEMS = formData.tipo_registro === 'Registro de Publicação DOEMS';
@@ -1100,6 +1105,7 @@ export default function CadastrarRegistroRP() {
         queryClient.invalidateQueries({ queryKey: ['punicoes-disciplinares'] }),
         ...(refIdApostila ? [queryClient.invalidateQueries({ queryKey: ['publicacao', refIdApostila] })] : []),
       ]);
+      tokenIdempotenciaRef.current = crypto.randomUUID();
       toast({
         title: 'Registro salvo com sucesso',
         description: isEditing ? 'As alterações foram persistidas.' : 'Novo registro de publicação criado.',
@@ -1107,6 +1113,12 @@ export default function CadastrarRegistroRP() {
       navigate(destinoRetorno);
     },
     onError: (error) => {
+      // Nota já usada por outra publicação: mostra o registro existente e o
+      // caminho para abri-lo, em vez de um erro genérico.
+      if (error?.code === 'NOTA_DUPLICADA' && error?.existente) {
+        setConflitoNota({ mensagem: error.message, existente: error.existente });
+        return;
+      }
       toast({
         variant: 'destructive',
         title: 'Falha ao salvar registro RP',
@@ -1258,6 +1270,10 @@ export default function CadastrarRegistroRP() {
         delete payload.doems_arquivo_nome;
         delete payload.doems_arquivo_mime;
       }
+    }
+
+    if (!isEditing) {
+      payload.token_idempotencia = tokenIdempotenciaRef.current;
     }
 
     isSubmittingRef.current = true;
@@ -1903,6 +1919,12 @@ export default function CadastrarRegistroRP() {
           )}
         </form>
       </div>
+
+      <NotaDuplicadaDialog
+        open={Boolean(conflitoNota)}
+        conflito={conflitoNota?.existente}
+        onClose={() => setConflitoNota(null)}
+      />
     </div>
   );
 }

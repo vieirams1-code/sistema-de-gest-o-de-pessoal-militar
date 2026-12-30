@@ -114,12 +114,20 @@
     },
     "folha_oficiais_classificacao": {
       "type": "string",
-      "enum": ["automatico", "trabalho_profissional", "punicao", "elogio_bravura", "elogio_meritorio", "curso", "fora_da_folha"],
-      "description": "Enquadramento do ato na Folha de Alteração de Oficiais."
+      "enum": [
+        "automatico",
+        "trabalho_profissional",
+        "punicao",
+        "elogio_bravura",
+        "elogio_meritorio",
+        "curso",
+        "fora_da_folha"
+      ],
+      "description": "Enquadramento do ato na Folha de Altera\u00e7\u00e3o de Oficiais."
     },
     "folha_oficiais_posto_punicao": {
       "type": "string",
-      "description": "Posto ou graduação em que a punição foi aplicada, conforme o ato publicado."
+      "description": "Posto ou gradua\u00e7\u00e3o em que a puni\u00e7\u00e3o foi aplicada, conforme o ato publicado."
     },
     "curso_local": {
       "type": "string"
@@ -185,6 +193,18 @@
     },
     "observacoes": {
       "type": "string"
+    },
+    "historico_publicacao": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      },
+      "description": "Trilha de auditoria do registro: cria\u00e7\u00e3o, edi\u00e7\u00e3o, mudan\u00e7a de status e bloqueios operacionais."
+    },
+    "token_idempotencia": {
+      "type": "string",
+      "description": "Token do salvamento para impedir registro duplicado em reenvios (clique duplo, retry ap\u00f3s erro de rede ou rate limit)."
     },
     "publicacao_compilada_id": {
       "type": "string",
