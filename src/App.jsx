@@ -21,6 +21,7 @@ import InativacaoPeriodoLote from '@/pages/InativacaoPeriodoLote';
 import SaneamentoCadastral from '@/pages/SaneamentoCadastral';
 import PortalApp from '@/portal/PortalApp';
 import Chamas from '@/pages/Chamas';
+import NotasDuplicadas from '@/pages/NotasDuplicadas';
 import { getPageAccessPolicy } from '@/config/pageAccessPolicy';
 
 const { Pages, Layout } = pagesConfig;
@@ -417,6 +418,21 @@ function App() {
               element={
                 <AuthenticatedAppWrapper currentPageName="Chamas" semLayout>
                   <Chamas />
+                </AuthenticatedAppWrapper>
+              }
+            />
+            {/* Auditoria de notas duplicadas (Relatório de numeração das publicações) */}
+            <Route
+              path="/NotasDuplicadas"
+              element={
+                <AuthenticatedAppWrapper currentPageName="NotasDuplicadas">
+                  <RequireAction
+                    moduleKey="controle_publicacoes"
+                    actionKey="visualizar_controle_publicacoes"
+                    moduleName="Controle de Publicações"
+                  >
+                    <NotasDuplicadas />
+                  </RequireAction>
                 </AuthenticatedAppWrapper>
               }
             />

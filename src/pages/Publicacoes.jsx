@@ -859,6 +859,15 @@ export default function Publicacoes() {
                 <Archive className="mr-2 h-4 w-4" />
                 {exibirExcluidas ? 'Ocultar excluídas' : 'Exibir excluídas'}
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full justify-start rounded-xl border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                onClick={() => navigate('/NotasDuplicadas')}
+              >
+                <ShieldAlert className="mr-2 h-4 w-4" />
+                Notas duplicadas
+              </Button>
               <p className="text-xs text-slate-500">Por padrão, a lista mostra apenas registros aguardando nota/publicação.</p>
             </div>
             <div className="space-y-2">

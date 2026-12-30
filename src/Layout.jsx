@@ -9,6 +9,7 @@ import {
   Home,
   Shield,
   ShieldCheck,
+  ShieldAlert,
   ChevronRight,
   ChevronDown,
   LogOut,
@@ -123,6 +124,7 @@ const menuGroups = [
         items: [
           { name: 'RP', page: 'RP', icon: BookMarked, moduleKey: 'rp', actionKey: 'visualizar_rp' },
           { name: 'Publicações', page: 'Publicacoes', icon: Shield, moduleKey: 'controle_publicacoes', actionKey: 'visualizar_controle_publicacoes' },
+          { name: 'Notas duplicadas', page: 'NotasDuplicadas', path: '/NotasDuplicadas', icon: ShieldAlert, moduleKey: 'controle_publicacoes', actionKey: 'visualizar_controle_publicacoes' },
           { name: 'Conciliação BG/BGR', page: 'ConciliacaoBoletim', icon: ArrowLeftRight, moduleKey: 'conciliacao_boletim', actionKey: 'visualizar_conciliacao_boletim' },
           { name: 'Conciliação DOEMS', page: 'ConciliacaoDOEMS', icon: Newspaper, moduleKey: 'conciliacao_boletim', actionKey: 'visualizar_conciliacao_boletim' },
           {
